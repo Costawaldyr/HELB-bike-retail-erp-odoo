@@ -66,6 +66,6 @@ The repository will progressively contain the project documentation, ERP configu
 
 ## Academic Context
 
-Developed as a group project (3 students) at HELB – Haute École Libre de Bruxelles.
+Developed as a group project (4 students) at HELB – Haute École Libre de Bruxelles.
 
 The project follows an ERP integration approach: business analysis, GAP analysis, system configuration, custom development, testing, and documentation.
