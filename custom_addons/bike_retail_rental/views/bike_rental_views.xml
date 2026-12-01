@@ -1,82 +1,293 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+
+    <!-- =========================================================
+         RENTAL LIST
+         Display all bicycle rental reservations.
+    ========================================================== -->
     <record id="view_bike_rental_list" model="ir.ui.view">
         <field name="name">bike.rental.list</field>
         <field name="model">bike.rental</field>
 
         <field name="arch" type="xml">
-            <list string="Demandes de réservation">
+            <list string="Bike Rentals"
+                  decoration-info="state == 'draft'"
+                  decoration-success="state == 'done'"
+                  decoration-warning="state in ('confirmed', 'in_progress', 'to_inspect')"
+                  decoration-danger="state == 'cancelled'">
+
+                <field name="reference"/>
+                <field name="customer_id"/>
                 <field name="bike_lot_id"/>
                 <field name="pickup_warehouse_id"/>
-                <field name="customer_id"/>
                 <field name="start_date"/>
                 <field name="end_date"/>
+                <field name="duration"/>
+                <field name="total_price"/>
+                <field name="state" widget="badge"/>
+
             </list>
         </field>
     </record>
 
+
+    <!-- =========================================================
+         RENTAL FORM
+         Manage the reservation and its different states.
+    ========================================================== -->
     <record id="view_bike_rental_form" model="ir.ui.view">
         <field name="name">bike.rental.form</field>
         <field name="model">bike.rental</field>
+
         <field name="arch" type="xml">
-            <form string="Demande de réservation">
+            <form string="Bike Rental">
+
                 <header>
-                    <button name="action_confirm" 
-                        type="object" 
-                        string="Confirmer" 
-                        class="oe_highlight" 
-                        invisible="state != 'draft'" 
-                    />
+
+                    <!-- Confirm a reservation -->
+                    <button name="action_confirm"
+                            type="object"
+                            string="Confirm"
+                            class="btn-primary"
+                            groups="bike_retail_base.group_bike_salesperson"
+                            invisible="state != 'draft'"/>
+
+                    <!-- Start the rental -->
                     <button name="action_start_rental"
-                        type="object"
-                        string="Remettre le vélo"
-                        groups="bike_retail_base.group_bike_salesperson"
-                        invisible="state != 'confirmed'"
-                    />
-                    <button name="action_register_return" 
-                        type="object" 
-                        string="Enregistrer le retour" 
-                        invisible="state != 'confirmed'"
-                    />
-                    <button name="action_validate_inspection" 
-                        type="object" 
-                        string="Valider le contrôle" 
-                        groups="bike_retail_base.group_bike_mechanic" 
-                        invisible="state != 'to_inspect'"
-                    />
+                            type="object"
+                            string="Start Rental"
+                            class="btn-primary"
+                            groups="bike_retail_base.group_bike_salesperson"
+                            invisible="state != 'confirmed'"/>
+
+                    <!-- Register the bicycle return -->
+                    <button name="action_register_return"
+                            type="object"
+                            string="Register Return"
+                            groups="bike_retail_base.group_bike_salesperson"
+                            invisible="state != 'in_progress'"/>
+
+                    <!-- Validate the return inspection -->
+                    <button name="action_validate_inspection"
+                            type="object"
+                            string="Validate Inspection"
+                            class="btn-primary"
+                            groups="bike_retail_base.group_bike_mechanic"
+                            invisible="state != 'to_inspect'"/>
+
+                    <!-- Cancel a reservation -->
                     <button name="action_cancel"
-                        type="object"
-                        string="Annuler la réservation"
-                        groups="bike_retail_base.group_bike_salesperson"
-                        invisible="state not in ['draft', 'confirmed']"
-                        confirm="Veux-tu vraiment annuler cette réservation ?"
-                    />
-                    <field name="state" widget="statusbar" 
-                        statusbar_visible="draft,confirm,in_progress,to_inspect,done"
-                    />
+                            type="object"
+                            string="Cancel"
+                            groups="bike_retail_base.group_bike_salesperson"
+                            invisible="state not in ('draft', 'confirmed')"
+                            confirm="Do you really want to cancel this reservation?"/>
+
+                    <!-- Display the rental workflow -->
+                    <field name="state"
+                           widget="statusbar"
+                           statusbar_visible="draft,confirmed,in_progress,to_inspect,done"/>
+
                 </header>
+
                 <sheet>
+
+                    <!-- Rental reference -->
+                    <div class="oe_title">
+                        <div class="text-muted">
+                            <field name="reference"/>
+                        </div>
+                        <h1>
+                            <span>Bike Rental</span>
+                        </h1>
+                    </div>
+
+                    <!-- Customer and bicycle information -->
                     <group>
-                        <field name="customer_id" readonly="state != 'draft'"/>
-                        <field name="bike_lot_id" options="{'no_create': True}" readonly="state != 'draft'"/>
-                        <field name="pickup_warehouse_id" readonly="state != 'draft'"/>
-                        <field name="start_date" readonly="state != 'draft'"/>
-                        <field name="end_date" readonly="state != 'draft'"/>
+                        <group string="Customer and Bicycle">
+                            <field name="customer_id"
+                                   readonly="state != 'draft'"/>
+
+                            <field name="bike_lot_id"
+                                   options="{'no_create': True}"
+                                   readonly="state != 'draft'"/>
+
+                            <field name="pickup_warehouse_id"
+                                   readonly="state != 'draft'"/>
+                        </group>
+
+                        <!-- Rental period -->
+                        <group string="Rental Period">
+                            <field name="start_date"
+                                   readonly="state != 'draft'"/>
+
+                            <field name="end_date"
+                                   readonly="state != 'draft'"/>
+
+                            <field name="duration"
+                                   readonly="1"/>
+                        </group>
                     </group>
+
+                    <!-- Rental pricing -->
+                    <group string="Pricing">
+                        <group>
+                            <field name="daily_price" readonly="1"/>
+                            <field name="total_price" readonly="1"/>
+                        </group>
+                    </group>
+
+                    <!-- Return inspection history -->
                     <notebook groups="bike_retail_base.group_bike_mechanic">
-                        <page string="Contrôles de retour">
-                            <field name="inspection_ids" readonly="state != 'to_inspect'">
-                                <list editable="bottom" delete="false">
-                                    <field name="result"/>
+
+                        <page string="Return Inspections">
+
+                            <field name="inspection_ids" readonly="1">
+
+                                <list string="Return Inspections">
+                                    <field name="inspection_date"/>
+                                    <field name="inspected_by"/>
+                                    <field name="result" widget="badge"/>
+                                    <field name="damage_reported"/>
                                     <field name="notes"/>
-                                    <field name="create_uid" string="Contrôlé par"/>
-                                    <field name="create_date" string="Enregistré le"/>
                                 </list>
+
                             </field>
+
                         </page>
+
                     </notebook>
+
                 </sheet>
             </form>
         </field>
     </record>
+
+
+    <!-- =========================================================
+         RENTAL SEARCH
+         Search and filter reservations.
+    ========================================================== -->
+    <record id="view_bike_rental_search" model="ir.ui.view">
+        <field name="name">bike.rental.search</field>
+        <field name="model">bike.rental</field>
+
+        <field name="arch" type="xml">
+            <search string="Search Bike Rentals">
+
+                <field name="reference"/>
+                <field name="customer_id"/>
+                <field name="bike_lot_id"/>
+                <field name="pickup_warehouse_id"/>
+
+                <!-- Filter by rental state -->
+                <filter name="draft"
+                        string="Draft"
+                        domain="[('state', '=', 'draft')]"/>
+
+                <filter name="confirmed"
+                        string="Confirmed"
+                        domain="[('state', '=', 'confirmed')]"/>
+
+                <filter name="in_progress"
+                        string="In Progress"
+                        domain="[('state', '=', 'in_progress')]"/>
+
+                <filter name="to_inspect"
+                        string="Waiting for Inspection"
+                        domain="[('state', '=', 'to_inspect')]"/>
+
+                <filter name="done"
+                        string="Completed"
+                        domain="[('state', '=', 'done')]"/>
+
+                <filter name="cancelled"
+                        string="Cancelled"
+                        domain="[('state', '=', 'cancelled')]"/>
+
+                <!-- Group reservations -->
+                <group expand="0" string="Group By">
+
+                    <filter name="group_by_state"
+                            string="Status"
+                            context="{'group_by': 'state'}"/>
+
+                    <filter name="group_by_customer"
+                            string="Customer"
+                            context="{'group_by': 'customer_id'}"/>
+
+                    <filter name="group_by_warehouse"
+                            string="Pickup Store"
+                            context="{'group_by': 'pickup_warehouse_id'}"/>
+
+                </group>
+
+            </search>
+        </field>
+    </record>
+
+
+    <!-- =========================================================
+         INSPECTION LIST
+         Display return inspections.
+    ========================================================== -->
+    <record id="view_bike_rental_inspection_list" model="ir.ui.view">
+        <field name="name">bike.rental.inspection.list</field>
+        <field name="model">bike.rental.inspection</field>
+
+        <field name="arch" type="xml">
+            <list string="Return Inspections">
+
+                <field name="rental_id"/>
+                <field name="bicycle_id"/>
+                <field name="inspection_date"/>
+                <field name="inspected_by"/>
+                <field name="result" widget="badge"/>
+                <field name="damage_reported"/>
+
+            </list>
+        </field>
+    </record>
+
+
+    <!-- =========================================================
+         INSPECTION FORM
+         Record the bicycle condition after its return.
+    ========================================================== -->
+    <record id="view_bike_rental_inspection_form" model="ir.ui.view">
+        <field name="name">bike.rental.inspection.form</field>
+        <field name="model">bike.rental.inspection</field>
+
+        <field name="arch" type="xml">
+            <form string="Return Inspection">
+
+                <sheet>
+
+                    <group>
+                        <group string="Rental Information">
+                            <field name="rental_id"/>
+                            <field name="bicycle_id" readonly="1"/>
+                        </group>
+
+                        <group string="Inspection Information">
+                            <field name="inspection_date"/>
+                            <field name="inspected_by" readonly="1"/>
+                        </group>
+                    </group>
+
+                    <group string="Inspection Result">
+                        <field name="result"/>
+                        <field name="damage_reported"/>
+                    </group>
+
+                    <group string="Notes">
+                        <field name="notes"
+                               placeholder="Describe the bicycle condition and any damage..."/>
+                    </group>
+
+                </sheet>
+            </form>
+        </field>
+    </record>
+
 </odoo>

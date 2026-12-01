@@ -1,14 +1,17 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <record id="view_stock_lot_form_bike_usage" model="ir.ui.view">
-        <field name="name">stock.lot.form.bike.usage</field>
+    <record id="view_stock_lot_form_bicycle" model="ir.ui.view">
+        <field name="name">stock.lot.form.bicycle</field>
         <field name="model">stock.lot</field>
         <field name="inherit_id" ref="stock.view_production_lot_form"/>
-
         <field name="arch" type="xml">
-            <field name="product_id" position="after">
-                <field name="bike_usage"/>
-            </field>
+            <xpath expr="//sheet/group" position="inside">
+                <group string="Bicycle Information">
+                    <field name="bike_usage"/>
+                    <field name="bike_state" invisible="not bike_usage"/>
+                    <field name="daily_rental_price" invisible="bike_usage != 'rental'"/>
+                </group>
+            </xpath>
         </field>
     </record>
 </odoo>

@@ -5,8 +5,10 @@
     'description': """
         Core module for the BikeShopping ERP project.
 
-        Provides shared configuration and foundational
-        business features for the retail company.
+        Foundation module for the Bike Retail ERP project.
+
+        Manages individual bicycles, serial numbers,
+        bicycle categories and their operational status.
     """,
 
     'author': "VeloCity Retail Project Team",

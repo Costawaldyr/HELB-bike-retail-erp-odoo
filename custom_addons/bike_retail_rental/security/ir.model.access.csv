@@ -1,5 +1,5 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-
-access_bike_rental_stock_user,bike.rental.stock.user,model_bike_rental,stock.group_stock_user,1,1,1,0
-access_bike_rental_mechanic,bike.rental.mechanic,model_bike_rental,bike_retail_base.group_bike_mechanic,1,1,0,0
-access_bike_rental_inspection_mechanic,bike.rental.inspection.mechanic,model_bike_rental_inspection,bike_retail_base.group_bike_mechanic,1,0,1,0
+access_bike_rental_salesperson,bike.rental salesperson,model_bike_rental,bike_retail_base.group_bike_salesperson,1,1,1,1
+access_bike_rental_mechanic,bike.rental mechanic,model_bike_rental,bike_retail_base.group_bike_mechanic,1,1,0,0
+access_bike_rental_inspection_salesperson,bike.rental.inspection salesperson,model_bike_rental_inspection,bike_retail_base.group_bike_salesperson,1,0,0,0
+access_bike_rental_inspection_mechanic,bike.rental.inspection mechanic,model_bike_rental_inspection,bike_retail_base.group_bike_mechanic,1,1,1,1
