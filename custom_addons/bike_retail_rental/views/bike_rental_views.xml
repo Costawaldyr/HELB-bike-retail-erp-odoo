@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_bike_rental_list" model="ir.ui.view">
+        <field name="name">bike.rental.list</field>
+        <field name="model">bike.rental</field>
+
+        <field name="arch" type="xml">
+            <list string="Demandes de réservation">
+                <field name="bike_lot_id"/>
+                <field name="pickup_warehouse_id"/>
+                <field name="customer_id"/>
+                <field name="start_date"/>
+                <field name="end_date"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_bike_rental_form" model="ir.ui.view">
+        <field name="name">bike.rental.form</field>
+        <field name="model">bike.rental</field>
+        <field name="arch" type="xml">
+            <form string="Demande de réservation">
+                <header>
+                    <button name="action_confirm" 
+                        type="object" 
+                        string="Confirmer" 
+                        class="oe_highlight" 
+                        invisible="state != 'draft'" 
+                    />
+                    <button name="action_start_rental"
+                        type="object"
+                        string="Remettre le vélo"
+                        groups="bike_retail_base.group_bike_salesperson"
+                        invisible="state != 'confirmed'"
+                    />
+                    <button name="action_register_return" 
+                        type="object" 
+                        string="Enregistrer le retour" 
+                        invisible="state != 'confirmed'"
+                    />
+                    <button name="action_validate_inspection" 
+                        type="object" 
+                        string="Valider le contrôle" 
+                        groups="bike_retail_base.group_bike_mechanic" 
+                        invisible="state != 'to_inspect'"
+                    />
+                    <button name="action_cancel"
+                        type="object"
+                        string="Annuler la réservation"
+                        groups="bike_retail_base.group_bike_salesperson"
+                        invisible="state not in ['draft', 'confirmed']"
+                        confirm="Veux-tu vraiment annuler cette réservation ?"
+                    />
+                    <field name="state" widget="statusbar" 
+                        statusbar_visible="draft,confirm,in_progress,to_inspect,done"
+                    />
+                </header>
+                <sheet>
+                    <group>
+                        <field name="customer_id" readonly="state != 'draft'"/>
+                        <field name="bike_lot_id" options="{'no_create': True}" readonly="state != 'draft'"/>
+                        <field name="pickup_warehouse_id" readonly="state != 'draft'"/>
+                        <field name="start_date" readonly="state != 'draft'"/>
+                        <field name="end_date" readonly="state != 'draft'"/>
+                    </group>
+                    <notebook groups="bike_retail_base.group_bike_mechanic">
+                        <page string="Contrôles de retour">
+                            <field name="inspection_ids" readonly="state != 'to_inspect'">
+                                <list editable="bottom" delete="false">
+                                    <field name="result"/>
+                                    <field name="notes"/>
+                                    <field name="create_uid" string="Contrôlé par"/>
+                                    <field name="create_date" string="Enregistré le"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+</odoo>

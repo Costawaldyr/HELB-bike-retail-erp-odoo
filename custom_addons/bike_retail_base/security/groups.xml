@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+
+        <!-- Bike Retail - Salesperson -->
+        <record id="group_bike_salesperson" model="res.groups">
+            <field name="name">Bike Retail / Salesperson</field>
+            <field name="category_id" ref="module_category_bike_retail"/>
+        </record>
+
+        <!-- Bike Retail - Mechanic -->
+        <record id="group_bike_mechanic" model="res.groups">
+            <field name="name">Bike Retail / Mechanic</field>
+            <field name="category_id" ref="module_category_bike_retail"/>
+        </record>
+
+        <!-- Bike Retail - Accountant -->
+        <record id="group_bike_accountant" model="res.groups">
+            <field name="name">Bike Retail / Accountant</field>
+            <field name="category_id" ref="module_category_bike_retail"/>
+        </record>
+
+        <!-- Bike Retail - Human Resources -->
+        <record id="group_bike_hr" model="res.groups">
+            <field name="name">Bike Retail / Human Resources</field>
+            <field name="category_id" ref="module_category_bike_retail"/>
+        </record>
+
+        <!-- Bike Retail - Director -->
+        <record id="group_bike_director" model="res.groups">
+            <field name="name">Bike Retail / Director</field>
+            <field name="category_id" ref="module_category_bike_retail"/>
+        </record>
+
+    </data>
+</odoo>
