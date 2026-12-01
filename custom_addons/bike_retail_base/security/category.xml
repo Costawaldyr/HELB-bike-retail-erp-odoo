@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+
+        <record id="module_category_bike_retail" model="ir.module.category">
+            <field name="name">Bike Retail</field>
+            <field name="description">
+                User roles and access groups for the Bike Retail ERP.
+            </field>
+            <field name="sequence">30</field>
+        </record>
+
+    </data>
+</odoo>

@@ -1,0 +1,60 @@
+<odoo>
+  <data>
+    <!-- explicit list view definition -->
+<!--
+    <record model="ir.ui.view" id="bike_retail_vip.list">
+      <field name="name">bike_retail_vip list</field>
+      <field name="model">bike_retail_vip.bike_retail_vip</field>
+      <field name="arch" type="xml">
+        <list>
+          <field name="name"/>
+          <field name="value"/>
+          <field name="value2"/>
+        </list>
+      </field>
+    </record>
+-->
+
+    <!-- actions opening views on models -->
+<!--
+    <record model="ir.actions.act_window" id="bike_retail_vip.action_window">
+      <field name="name">bike_retail_vip window</field>
+      <field name="res_model">bike_retail_vip.bike_retail_vip</field>
+      <field name="view_mode">list,form</field>
+    </record>
+-->
+
+    <!-- server action to the one above -->
+<!--
+    <record model="ir.actions.server" id="bike_retail_vip.action_server">
+      <field name="name">bike_retail_vip server</field>
+      <field name="model_id" ref="model_bike_retail_vip_bike_retail_vip"/>
+      <field name="state">code</field>
+      <field name="code">
+        action = {
+          "type": "ir.actions.act_window",
+          "view_mode": "list,form",
+          "res_model": model._name,
+        }
+      </field>
+    </record>
+-->
+
+    <!-- Top menu item -->
+<!--
+    <menuitem name="bike_retail_vip" id="bike_retail_vip.menu_root"/>
+-->
+    <!-- menu categories -->
+<!--
+    <menuitem name="Menu 1" id="bike_retail_vip.menu_1" parent="bike_retail_vip.menu_root"/>
+    <menuitem name="Menu 2" id="bike_retail_vip.menu_2" parent="bike_retail_vip.menu_root"/>
+-->
+    <!-- actions -->
+<!--
+    <menuitem name="List" id="bike_retail_vip.menu_1_list" parent="bike_retail_vip.menu_1"
+              action="bike_retail_vip.action_window"/>
+    <menuitem name="Server to list" id="bike_retail_vip" parent="bike_retail_vip.menu_2"
+              action="bike_retail_vip.action_server"/>
+-->
+  </data>
+</odoo>
