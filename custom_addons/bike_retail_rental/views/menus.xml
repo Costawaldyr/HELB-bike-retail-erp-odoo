@@ -3,7 +3,7 @@
 
     <menuitem id="menu_bike_rental_root" 
         name="Location de vélos" 
-        groups="-stock.group_stock_user,bike_retail_base.group_bike_salesperson,bike_retail_base.group_bike_mechanic"
+        groups="bike_retail_base.group_bike_salesperson,bike_retail_base.group_bike_mechanic"
     />
 
     <menuitem id="menu_bike_rental_requests" 

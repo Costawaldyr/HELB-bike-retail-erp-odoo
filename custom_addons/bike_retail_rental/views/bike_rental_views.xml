@@ -11,6 +11,7 @@
                 <field name="customer_id"/>
                 <field name="start_date"/>
                 <field name="end_date"/>
+                <field name="state"/>
             </list>
         </field>
     </record>
@@ -21,11 +22,12 @@
         <field name="arch" type="xml">
             <form string="Demande de réservation">
                 <header>
-                    <button name="action_confirm" 
-                        type="object" 
-                        string="Confirmer" 
-                        class="oe_highlight" 
-                        invisible="state != 'draft'" 
+                    <button name="action_confirm"
+                        type="object"
+                        string="Confirmer"
+                        class="oe_highlight"
+                        groups="bike_retail_base.group_bike_salesperson"
+                        invisible="state != 'draft'"
                     />
                     <button name="action_start_rental"
                         type="object"
@@ -33,10 +35,11 @@
                         groups="bike_retail_base.group_bike_salesperson"
                         invisible="state != 'confirmed'"
                     />
-                    <button name="action_register_return" 
-                        type="object" 
-                        string="Enregistrer le retour" 
-                        invisible="state != 'confirmed'"
+                    <button name="action_register_return"
+                        type="object"
+                        string="Enregistrer le retour"
+                        groups="bike_retail_base.group_bike_salesperson"
+                        invisible="state != 'in_progress'"
                     />
                     <button name="action_validate_inspection" 
                         type="object" 
@@ -51,8 +54,8 @@
                         invisible="state not in ['draft', 'confirmed']"
                         confirm="Veux-tu vraiment annuler cette réservation ?"
                     />
-                    <field name="state" widget="statusbar" 
-                        statusbar_visible="draft,confirm,in_progress,to_inspect,done"
+                    <field name="state" widget="statusbar"
+                        statusbar_visible="draft,confirmed,in_progress,to_inspect,done"
                     />
                 </header>
                 <sheet>
@@ -64,13 +67,22 @@
                         <field name="end_date" readonly="state != 'draft'"/>
                     </group>
                     <notebook groups="bike_retail_base.group_bike_mechanic">
-                        <page string="Contrôles de retour">
-                            <field name="inspection_ids" readonly="state != 'to_inspect'">
+                        <page string="États des lieux">
+                            <field name="inspection_ids"
+                                readonly="state not in ['confirmed', 'to_inspect']"
+                                context="{'default_inspection_type': 'departure' if state == 'confirmed' else 'return'}">
                                 <list editable="bottom" delete="false">
+                                    <field name="inspection_type" readonly="1" force_save="1"/>
                                     <field name="result"/>
                                     <field name="notes"/>
                                     <field name="create_uid" string="Contrôlé par"/>
                                     <field name="create_date" string="Enregistré le"/>
+                                    <button name="action_open_maintenance"
+                                        type="object"
+                                        string="Ouvrir l'intervention"
+                                        invisible="inspection_type != 'return' or result != 'failed' or (not maintenance_request_id and parent.state != 'to_inspect')"
+                                    />
+                                    <field name="maintenance_request_id" column_invisible="True"/>
                                 </list>
                             </field>
                         </page>

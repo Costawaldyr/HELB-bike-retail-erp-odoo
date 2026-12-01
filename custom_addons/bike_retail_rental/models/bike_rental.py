@@ -74,7 +74,7 @@ class BikeRental(models.Model):
     inspection_ids = fields.One2many(
         "bike.rental.inspection",
         "rental_id",
-        string="Contrôles de retour",
+        string="États des lieux",
         copy=False,
     )
 
@@ -114,18 +114,42 @@ class BikeRental(models.Model):
                     raise UserError(
                         _("Cette action n’est pas autorisée au statut actuel.")
                     )
-                if target_state == "done":
-                    latest_inspection = self.env["bike.rental.inspection"].search(
-                        [("rental_id", "=", rental.id)],
-                        order="id desc",
-                        limit=1,
+                if target_state == "in_progress" and not rental._latest_inspection_passed("departure"):
+                    raise ValidationError(
+                        _("Un contrôle de départ conforme est requis avant de remettre le vélo.")
                     )
-                    if not latest_inspection or latest_inspection.result != "passed":
+                if target_state == "done":
+                    if not rental._latest_inspection_passed("return"):
                         raise ValidationError(
                             _("Enregistre un contrôle conforme avant de clôturer la location.")
                         )
+                    rental._check_return_maintenance()
 
         return super().write(vals)
+
+    def _latest_inspection_passed(self, inspection_type):
+        self.ensure_one()
+        # The seller only needs the outcome to hand over the bicycle.
+        latest = self.env["bike.rental.inspection"].sudo().search(
+            [("rental_id", "=", self.id), ("inspection_type", "=", inspection_type)],
+            order="id desc",
+            limit=1,
+        )
+        return latest.result == "passed"
+
+    def _check_return_maintenance(self):
+        self.ensure_one()
+        scrap_stage = self.env.ref("maintenance.stage_4", raise_if_not_found=False)
+        failed_returns = self.inspection_ids.filtered_domain([
+            ("inspection_type", "=", "return"),
+            ("result", "=", "failed"),
+        ])
+        for inspection in failed_returns:
+            request = inspection.maintenance_request_id
+            if not request.done or request.archive or request.stage_id == scrap_stage:
+                raise ValidationError(
+                    _("Termine l'intervention de chaque contrôle de retour non conforme avant de valider le vélo.")
+                )
 
     def action_confirm(self):
         self.write({"state": "confirmed"})
