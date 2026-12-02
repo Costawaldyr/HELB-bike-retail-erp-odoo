@@ -19,6 +19,9 @@
 
     # any module necessary for this one to work correctly
     'depends': [
+        'base',
+        'contacts',
+        'stock',
         'bike_retail_base',
         'maintenance',
     ],
@@ -26,6 +29,7 @@
     # always loaded
     'data': [
         'security/ir.model.access.csv',
+        'data/rental_sequence.xml',
         'security/maintenance_rules.xml',
         'views/bike_rental_views.xml',
         'views/actions.xml',

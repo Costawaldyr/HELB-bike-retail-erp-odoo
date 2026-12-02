@@ -1,3 +1,3 @@
 # -*- coding: utf-8 -*-
 
-from . import stock_lot
+from . import bicycle_stock_lot

@@ -1,3 +1,9 @@
+
+# -*- coding: utf-8 -*-
+
+from datetime import timedelta
+from math import ceil
+
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 
@@ -25,19 +31,35 @@ TRANSITIONS = {
 class BikeRental(models.Model):
     _name = "bike.rental"
     _description = "Bike Rental Request"
-    _rec_name = "bike_lot_id"
+    _rec_name = "reference"
     _order = "start_date desc, id desc"
 
+    # ---------------------------------------------------------
+    # 1. Identification
+    # ---------------------------------------------------------
+
+    reference = fields.Char(
+        string="Reference",
+        readonly=True,
+        copy=False,
+        default="New",
+        index=True,
+    )
+
+    # ---------------------------------------------------------
+    # 2. Customer and bicycle
+    # ---------------------------------------------------------
+
     customer_id = fields.Many2one(
-        "res.partner", 
-        string="Client", 
-        required=True, 
-        ondelete="restrict"
+        "res.partner",
+        string="Customer",
+        required=True,
+        ondelete="restrict",
     )
 
     bike_lot_id = fields.Many2one(
         "stock.lot",
-        string="Numéro de série du vélo",
+        string="Bicycle Serial Number",
         required=True,
         ondelete="restrict",
         domain=[
@@ -47,154 +69,356 @@ class BikeRental(models.Model):
     )
 
     pickup_warehouse_id = fields.Many2one(
-        "stock.warehouse", 
-        string="Magasin de retrait", 
-        ondelete="restrict"
+        "stock.warehouse",
+        string="Pickup Store",
+        required=True,
+        ondelete="restrict",
     )
 
-    start_date = fields.Datetime(string="Début", required=True)
-    end_date = fields.Datetime(string="Fin", required=True)
+    # ---------------------------------------------------------
+    # 3. Rental period
+    # ---------------------------------------------------------
+
+    start_date = fields.Datetime(
+        string="Start Date",
+        required=True,
+    )
+
+    end_date = fields.Datetime(
+        string="End Date",
+        required=True,
+    )
+
+    duration = fields.Integer(
+        string="Duration (Days)",
+        compute="_compute_duration",
+        store=True,
+    )
+
+    # ---------------------------------------------------------
+    # 4. Pricing
+    # ---------------------------------------------------------
+
+    daily_price = fields.Float(
+        string="Daily Rental Price",
+        related="bike_lot_id.daily_rental_price",
+        store=True,
+        readonly=True,
+    )
+
+    total_price = fields.Float(
+        string="Total Price",
+        compute="_compute_total_price",
+        store=True,
+    )
+
+    # ---------------------------------------------------------
+    # 5. Rental status
+    # ---------------------------------------------------------
 
     state = fields.Selection(
         [
-            ("draft", "Brouillon"),
-            ("confirmed", "Confirmée"),
-            ("in_progress", "En cours"),
-            ("to_inspect", "À contrôler"),
-            ("done", "Terminée"),
-            ("cancelled", "Annulée"),
+            ("draft", "Draft"),
+            ("confirmed", "Confirmed"),
+            ("in_progress", "In Progress"),
+            ("to_inspect", "Waiting for Inspection"),
+            ("done", "Completed"),
+            ("cancelled", "Cancelled"),
         ],
-        string="Statut",
+        string="Status",
         default="draft",
         required=True,
         readonly=True,
         copy=False,
     )
-    
+
+    # ---------------------------------------------------------
+    # 6. Inspections
+    # ---------------------------------------------------------
+
     inspection_ids = fields.One2many(
         "bike.rental.inspection",
         "rental_id",
-        string="États des lieux",
+        string="Inspections",
         copy=False,
     )
 
+    # ---------------------------------------------------------
+    # 7. SQL constraints
+    # ---------------------------------------------------------
+
+    _sql_constraints = [
+        (
+            "rental_dates_check",
+            "CHECK(end_date > start_date)",
+            "The end date must be after the start date.",
+        ),
+    ]
+
+    # ---------------------------------------------------------
+    # 8. Computed fields
+    # ---------------------------------------------------------
+
+    @api.depends("start_date", "end_date")
+    def _compute_duration(self):
+
+        seconds_per_day = timedelta(days=1).total_seconds()
+
+        for rental in self:
+            if rental.start_date and rental.end_date:
+                difference = rental.end_date - rental.start_date
+
+                rental.duration = ceil(
+                    difference.total_seconds() / seconds_per_day
+                )
+            else:
+                rental.duration = 0
+
+    @api.depends("duration", "daily_price")
+    def _compute_total_price(self):
+
+        for rental in self:
+            rental.total_price = rental.duration * rental.daily_price
+
+    # ---------------------------------------------------------
+    # 9. Create
+    # ---------------------------------------------------------
+
     @api.model_create_multi
     def create(self, vals_list):
+
         for vals in vals_list:
+
+            # Every new rental must start in draft.
             if vals.get("state", "draft") != "draft":
                 raise ValidationError(
-                    _("Une nouvelle demande doit commencer en brouillon.")
+                    _("A new rental must start in draft.")
                 )
+
             vals["state"] = "draft"
+
+            # Generate a unique reference using the rental sequence.
+            if vals.get("reference", "New") == "New":
+                vals["reference"] = (
+                    self.env["ir.sequence"].next_by_code("bike.rental")
+                    or "New"
+                )
+
         return super().create(vals_list)
 
+    # ---------------------------------------------------------
+    # 10. Write and status transitions
+    # ---------------------------------------------------------
+
     def write(self, vals):
+
+        # Booking information can only be modified by a salesperson
+        # while the rental is still in draft.
         if BOOKING_FIELDS.intersection(vals):
+
             if not self.env.user.has_group(SALESPERSON_GROUP):
                 raise AccessError(
-                    _("Seul un vendeur peut modifier les données de réservation.")
+                    _("Only a salesperson can modify rental details.")
                 )
+
             if any(rental.state != "draft" for rental in self):
                 raise UserError(
-                    _("Les données de réservation sont modifiables uniquement en brouillon.")
+                    _("Rental details can only be modified in draft.")
                 )
 
+        # Validate every requested status transition.
         if "state" in vals:
+
             target_state = vals["state"]
             transition = TRANSITIONS.get(target_state)
-            if not transition:
-                raise UserError(_("Ce changement de statut n’est pas autorisé."))
 
-            allowed_states, group_xml_id = transition
-            if not self.env.user.has_group(group_xml_id):
-                raise AccessError(_("Ton rôle ne permet pas cette action."))
+            if not transition:
+                raise UserError(
+                    _("This status transition is not allowed.")
+                )
+
+            allowed_states, required_group = transition
+
+            if not self.env.user.has_group(required_group):
+                raise AccessError(
+                    _("Your role does not allow this action.")
+                )
 
             for rental in self:
+
                 if rental.state not in allowed_states:
                     raise UserError(
-                        _("Cette action n’est pas autorisée au statut actuel.")
+                        _("This action is not allowed in the current status.")
                     )
-                if target_state == "in_progress" and not rental._latest_inspection_passed("departure"):
-                    raise ValidationError(
-                        _("Un contrôle de départ conforme est requis avant de remettre le vélo.")
-                    )
+
+                # A passed departure inspection is mandatory
+                # before the bicycle can be handed over.
+                if target_state == "in_progress":
+                    if not rental._latest_inspection_passed("departure"):
+                        raise ValidationError(
+                            _("A successful departure inspection is required "
+                              "before starting the rental.")
+                        )
+
+                # A passed return inspection and completed maintenance
+                # are required before closing the rental.
                 if target_state == "done":
+
                     if not rental._latest_inspection_passed("return"):
                         raise ValidationError(
-                            _("Enregistre un contrôle conforme avant de clôturer la location.")
+                            _("A successful return inspection is required.")
                         )
+
                     rental._check_return_maintenance()
 
         return super().write(vals)
 
+    # ---------------------------------------------------------
+    # 11. Inspection validation
+    # ---------------------------------------------------------
+
     def _latest_inspection_passed(self, inspection_type):
+
         self.ensure_one()
-        # The seller only needs the outcome to hand over the bicycle.
-        latest = self.env["bike.rental.inspection"].sudo().search(
-            [("rental_id", "=", self.id), ("inspection_type", "=", inspection_type)],
-            order="id desc",
+
+        latest_inspection = self.env[
+            "bike.rental.inspection"
+        ].sudo().search(
+            [
+                ("rental_id", "=", self.id),
+                ("inspection_type", "=", inspection_type),
+            ],
+            order="inspection_date desc, id desc",
             limit=1,
         )
-        return latest.result == "passed"
+
+        return bool(
+            latest_inspection
+            and latest_inspection.result == "passed"
+        )
 
     def _check_return_maintenance(self):
+
         self.ensure_one()
-        scrap_stage = self.env.ref("maintenance.stage_4", raise_if_not_found=False)
-        failed_returns = self.inspection_ids.filtered_domain([
-            ("inspection_type", "=", "return"),
-            ("result", "=", "failed"),
-        ])
+
+        failed_returns = self.inspection_ids.filtered(
+            lambda inspection:
+                inspection.inspection_type == "return"
+                and inspection.result == "failed"
+        )
+
         for inspection in failed_returns:
+
             request = inspection.maintenance_request_id
-            if not request.done or request.archive or request.stage_id == scrap_stage:
+
+            if not request:
                 raise ValidationError(
-                    _("Termine l'intervention de chaque contrôle de retour non conforme avant de valider le vélo.")
+                    _("A maintenance request is required for every "
+                      "failed return inspection.")
                 )
 
+            if not request.stage_id.done or request.archive:
+                raise ValidationError(
+                    _("Complete the maintenance request for every "
+                      "failed return inspection before closing the rental.")
+                )
+
+    # ---------------------------------------------------------
+    # 12. Rental actions
+    # ---------------------------------------------------------
+
     def action_confirm(self):
+
         self.write({"state": "confirmed"})
 
     def action_start_rental(self):
+
         self.write({"state": "in_progress"})
 
     def action_register_return(self):
+
         self.write({"state": "to_inspect"})
 
+        for rental in self:
+            rental.bike_lot_id.bike_state = "maintenance"
+
     def action_validate_inspection(self):
+
         self.write({"state": "done"})
 
+        for rental in self:
+            rental.bike_lot_id.bike_state = "available"
+
     def action_cancel(self):
+
         self.write({"state": "cancelled"})
+
+    # ---------------------------------------------------------
+    # 13. Date validation
+    # ---------------------------------------------------------
 
     @api.constrains("start_date", "end_date")
     def _check_dates(self):
+
         for rental in self:
-            if rental.start_date >= rental.end_date:
+
+            if (
+                rental.start_date
+                and rental.end_date
+                and rental.start_date >= rental.end_date
+            ):
                 raise ValidationError(
-                    _("La date de fin doit être après la date de début.")
+                    _("The end date must be after the start date.")
                 )
+
+    # ---------------------------------------------------------
+    # 14. Bicycle validation
+    # ---------------------------------------------------------
 
     @api.constrains("bike_lot_id", "state")
     def _check_bicycle_for_rental(self):
+
         for rental in self:
-            if rental.state not in ("draft", "confirmed", "in_progress"):
+
+            if rental.state not in (
+                "draft",
+                "confirmed",
+                "in_progress",
+            ):
                 continue
 
             bicycle = rental.bike_lot_id
-            if bicycle.bike_usage != "rental" or bicycle.product_id.tracking != "serial":
+
+            if (
+                bicycle.bike_usage != "rental"
+                or bicycle.product_id.tracking != "serial"
+            ):
                 raise ValidationError(
-                    _("Choisis un vélo suivi par numéro de série et destiné à la location.")
+                    _("Select a serial-tracked bicycle configured for rental.")
                 )
 
-    @api.constrains("state", "bike_lot_id", "pickup_warehouse_id")
+    # ---------------------------------------------------------
+    # 15. Pickup stock validation
+    # ---------------------------------------------------------
+
+    @api.constrains(
+        "state",
+        "bike_lot_id",
+        "pickup_warehouse_id",
+    )
     def _check_pickup_stock(self):
+
         for rental in self:
+
             if rental.state not in ("confirmed", "in_progress"):
                 continue
 
             warehouse = rental.pickup_warehouse_id
+
             if not warehouse:
-                raise ValidationError(_("Choisis un magasin de retrait."))
+                raise ValidationError(
+                    _("A pickup store is required.")
+                )
 
             quants = self.env["stock.quant"].search([
                 ("lot_id", "=", rental.bike_lot_id.id),
@@ -202,14 +426,30 @@ class BikeRental(models.Model):
                 ("location_id", "child_of", warehouse.lot_stock_id.id),
                 ("location_id.usage", "=", "internal"),
             ])
-            if sum(quants.mapped("quantity")) <= 0:
+
+            available_quantity = sum(
+                quants.mapped("available_quantity")
+            )
+
+            if available_quantity <= 0:
                 raise ValidationError(
-                    _("Ce vélo n’est pas en stock dans le magasin de retrait.")
+                    _("This bicycle is not available in the pickup store.")
                 )
 
-    @api.constrains("state", "bike_lot_id", "start_date", "end_date")
+    # ---------------------------------------------------------
+    # 16. Bicycle availability and overlapping reservations
+    # ---------------------------------------------------------
+
+    @api.constrains(
+        "state",
+        "bike_lot_id",
+        "start_date",
+        "end_date",
+    )
     def _check_bicycle_availability(self):
+
         for rental in self:
+
             if rental.state not in ("confirmed", "in_progress"):
                 continue
 
@@ -218,20 +458,62 @@ class BikeRental(models.Model):
                 ("bike_lot_id", "=", rental.bike_lot_id.id),
             ]
 
-            if self.search(other_rentals + [("state", "=", "to_inspect")], limit=1):
+            # A bicycle waiting for its return inspection
+            # cannot be reserved again.
+            inspection_pending = self.search(
+                other_rentals + [
+                    ("state", "=", "to_inspect"),
+                ],
+                limit=1,
+            )
+
+            if inspection_pending:
                 raise ValidationError(
-                    _("Ce vélo est en attente d’un contrôle de retour.")
+                    _("This bicycle is waiting for a return inspection.")
                 )
 
+            # A bicycle cannot be rented to two customers at once.
             if rental.state == "in_progress":
-                if self.search(other_rentals + [("state", "=", "in_progress")], limit=1):
-                    raise ValidationError(_("Ce vélo est déjà chez un autre client."))
 
-            if self.search(other_rentals + [
-                ("state", "in", ["confirmed", "in_progress"]),
-                ("start_date", "<", rental.end_date),
-                ("end_date", ">", rental.start_date),
-            ], limit=1):
-                raise ValidationError(
-                    _("Ce vélo est déjà réservé sur une partie de ce créneau.")
+                current_rental = self.search(
+                    other_rentals + [
+                        ("state", "=", "in_progress"),
+                    ],
+                    limit=1,
                 )
+
+                if current_rental:
+                    raise ValidationError(
+                        _("This bicycle is already rented to another customer.")
+                    )
+
+            # Check whether another confirmed or active rental
+            # overlaps with the requested rental period.
+            overlapping_rentals = self.search(
+                other_rentals + [
+                    ("state", "in", ["confirmed", "in_progress"]),
+                    ("start_date", "<", rental.end_date),
+                    ("end_date", ">", rental.start_date),
+                ],
+                limit=1,
+            )
+
+            if overlapping_rentals:
+                raise ValidationError(
+                    _("This bicycle is already reserved during this period.")
+                )
+
+    # ---------------------------------------------------------
+    # 17. Delete
+    # ---------------------------------------------------------
+
+    def unlink(self):
+
+        for rental in self:
+
+            if rental.state != "draft":
+                raise UserError(
+                    _("Only draft rentals can be deleted.")
+                )
+
+        return super().unlink()

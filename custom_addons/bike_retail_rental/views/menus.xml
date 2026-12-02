@@ -1,15 +1,32 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <odoo>
 
-    <menuitem id="menu_bike_rental_root" 
-        name="Location de vélos" 
+    <!-- Main rental menu -->
+    <menuitem
+        id="menu_bike_rental_root"
+        name="Bike Rental"
+        sequence="30"
         groups="bike_retail_base.group_bike_salesperson,bike_retail_base.group_bike_mechanic"
     />
 
-    <menuitem id="menu_bike_rental_requests" 
-        name="Demandes de réservation" 
-        parent="menu_bike_rental_root" 
-        action="action_bike_rental" 
+    <!-- Rental reservations -->
+    <menuitem
+        id="menu_bike_rental_requests"
+        name="Rental Reservations"
+        parent="menu_bike_rental_root"
+        action="action_bike_rental"
+        sequence="10"
+        groups="bike_retail_base.group_bike_salesperson,bike_retail_base.group_bike_mechanic"
+    />
+
+    <!-- Bicycle inspections -->
+    <menuitem
+        id="menu_bike_rental_inspections"
+        name="Bicycle Inspections"
+        parent="menu_bike_rental_root"
+        action="action_bike_rental_inspection"
+        sequence="20"
+        groups="bike_retail_base.group_bike_mechanic"
     />
 
 </odoo>
