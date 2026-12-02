@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="maintenance_rental_mechanic_rule" model="ir.rule">
+        <field name="name">BikeShopping mechanics access linked maintenance requests</field>
+        <field name="model_id" ref="maintenance.model_maintenance_request"/>
+        <field name="domain_force">[('bike_rental_inspection_ids', '!=', False)]</field>
+        <field name="groups" eval="[(4, ref('bike_retail_base.group_bike_mechanic'))]"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+</odoo>

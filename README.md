@@ -47,14 +47,35 @@ The module is expected to manage reservations for specific bicycles, availabilit
 
 The project will use Odoo Community. Features that are only available in Odoo Enterprise will not be assumed to be available.
 
+## Local Setup and Demo
+
+The project runs on **Odoo 18 Community** and **PostgreSQL 16**. Follow the [Docker setup guide](README-Docker.md) to create the local `.env` and the `bikeshopping_db` test database. With Docker Desktop running, start or check the services from the repository root.
+
+~~~powershell
+docker compose up -d
+docker compose ps
+~~~
+
+Open [Odoo on localhost](http://127.0.0.1:8069/odoo). The [demo walkthrough](docs/demo-scenario.md) includes the commands to install the apps, load fictional data and run the automated tests.
+
+| What to check | Where to start | Verified result |
+|---|---|---|
+| Purchase, assembly, delivery and invoicing | Sales order `S00001` or customer reference `BIKESHOPPING-DEMO` | The serial `BS-DEMO-VENTE-001` is on the completed delivery and the customer invoice is posted. |
+| Counter rental | **Location de vélos → Demandes de réservation**, serial `BS-DEMO-LOC-001` | The seeded demo has one completed rental with both inspections and one draft to replay. |
+| Workshop after a failed return check | **États des lieux → Ouvrir l'intervention** on the failed return check | A linked corrective maintenance request must be completed before the mechanic can record a new conforming return check. |
+| Rental rules | [Automated tests](docs/demo-scenario.md#tests-automatisés) | Eight tests passed on Odoo 18, covering roles, stock, overlap, inspections and release after maintenance. |
+
 ## Documentation
 
 | Document | Description |
 |---|---|
+| [Docker Setup](README-Docker.md) | Local installation, database and Compose commands |
 | [Project Understanding](docs/project-understanding.md) | Business context and understanding of the client's requirements |
 | [Project Scope](docs/project-scope.md) | Functional scope, priorities and project boundaries |
 | [Business Architecture](docs/business-architecture.md) | Top-Down architecture and business domains |
-| [Top-Down Diagram](docs/images/top-down-architecture.png) | Overview of the company, Odoo modules and functionalities |
+| [Business Processes](docs/02-business-processes/README.md) | Purchasing, sales, rental and support workflows |
+| [GAP Analysis](docs/03-gap-analysis/README.md) | Community coverage, configurations and custom work |
+| [Demo Scenario](docs/demo-scenario.md) | Local purchase, assembly, sale, invoice and rental walkthrough |
 | [Data Model](docs/01-data-model/README.md) | Overview of the conceptual and logical data models |
 | [MCD](docs/01-data-model/MCD.md) | Conceptual Data Model |
 | [MLD](docs/01-data-model/MLD.md) | Logical Data Model |
@@ -69,9 +90,7 @@ The project will use Odoo Community. Features that are only available in Odoo En
 
 ## Project Status
 
-**Status:** Business analysis and ERP design in progress.
-
-The repository will progressively contain the project documentation, Odoo configuration, custom modules, tests and implementation evidence.
+**Status:** The local demo covers purchase, assembly, serialized stock transfer, sale and invoicing. Counter rental covers handover, inspections and corrective maintenance before a bicycle returns to service. The GAP analysis tracks the remaining features and configurations.
 
 ## Academic Context
 
