@@ -50,10 +50,38 @@ Après une mise à niveau du module, actualiser l'onglet Odoo pour charger la no
 
 Une intervention en cours, archivée ou envoyée au rebut bloque un nouveau contrôle conforme. Chaque contrôle de retour non conforme a sa propre intervention. L'app **Maintenance** représente l'entretien du parc de location. **Réparations** reste disponible pour le SAV des vélos clients.
 
-### Tests automatisés
+## Réseau de magasins, CRM et recrutement
+
+Après le chargement du scénario de base, installer les applications complémentaires et charger le second jeu de données sur la base de test.
+
+~~~powershell
+docker compose exec -T odoo /entrypoint.sh odoo -d bikeshopping_db -i sale_crm,website_event,mass_mailing,hr_recruitment --without-demo=all --no-http --stop-after-init
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+Get-Content -LiteralPath 'scripts/load_operations_demo.py' -Raw -Encoding UTF8 | docker compose exec -T odoo /entrypoint.sh odoo shell -d bikeshopping_db --no-http --log-level=error
+docker compose restart odoo
+~~~
+
+Le script réutilise le magasin de Bruxelles et ajoute neuf magasins fictifs. Il affiche les références créées. Une nouvelle exécution reconnaît la commande `BIKESHOPPING-DEMO-RESEAU` et évite de dupliquer le scénario.
+
+| Application | Vérification |
+| --- | --- |
+| **Achats et Inventaire** | Rechercher la commande fournisseur `BIKESHOPPING-DEMO-RESEAU`, puis les mouvements du produit `BS-DEMO-RESEAU-KIT`. Les 24 kits reçus à la centrale alimentent les dix magasins à raison de deux kits chacun, via les règles min/max et les routes de réapprovisionnement. |
+| **CRM et Ventes** | Ouvrir l'opportunité **BikeShopping - Demande d'essai (démo)** et retrouver son activité de relance et le devis référencé `BIKESHOPPING-DEMO-CRM`. |
+| **Événements et E-mail Marketing** | Ouvrir **BikeShopping - Essai de vélos (démo)** pour voir l'inscription et les places disponibles. La campagne **BikeShopping - Suivi après l'essai (démo)** est en brouillon et cible ce participant fictif. |
+| **Recrutement** | Ouvrir **Technicien bicyclettes - Démo** et suivre la candidature fictive jusqu'à **Candidature retenue**. Le compte RH fictif peut gérer la candidature. Les comptes vendeur et mécanicien n'y ont pas accès. |
+| **Facturation** | Ouvrir la facture comptabilisée de `BIKESHOPPING-DEMO`. Vérifier le journal des ventes, le numéro du vélo sur la livraison et les lignes équilibrées du compte client, du produit et de la TVA. |
+
+## Tests automatisés
 
 ~~~powershell
 docker compose exec -T odoo /entrypoint.sh odoo -d bikeshopping_db -u bike_retail_rental --test-tags /bike_retail_rental --http-port=8075 --http-interface=127.0.0.1 --stop-after-init
 ~~~
 
 Le port interne 8075 permet d'exécuter les tests pendant que l'instance normale écoute sur 8069. Le rapport Odoo couvre les droits, les créneaux, les actions visibles, les états des lieux et le blocage pendant une intervention.
+
+Le test de concurrence utilise deux transactions PostgreSQL sur le vélo de démo. Il vérifie l'attente de la seconde confirmation, la reprise après abandon et le rejet d'une transaction qui travaille sur une version devenue obsolète. Les réservations créées par le test sont annulées par retour arrière de la transaction.
+
+~~~powershell
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+Get-Content -LiteralPath 'scripts/check_rental_concurrency.py' -Raw -Encoding UTF8 | docker compose exec -T odoo /entrypoint.sh odoo shell -d bikeshopping_db --no-http --log-level=critical
+~~~

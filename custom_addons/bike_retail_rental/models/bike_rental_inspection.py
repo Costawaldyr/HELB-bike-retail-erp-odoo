@@ -117,10 +117,10 @@ class BikeRentalInspection(models.Model):
 
         inspections = super().create(vals_list)
 
-        # A damaged bicycle must remain under maintenance.
+        # The validated inspection owns this inventory status update.
         for inspection in inspections:
             if inspection.result == "failed":
-                inspection.bicycle_id.bike_state = "maintenance"
+                inspection.bicycle_id.sudo().write({"bike_state": "maintenance"})
 
         return inspections
 
@@ -171,7 +171,7 @@ class BikeRentalInspection(models.Model):
 
         for inspection in self:
             if inspection.result == "failed":
-                inspection.bicycle_id.bike_state = "maintenance"
+                inspection.bicycle_id.sudo().write({"bike_state": "maintenance"})
 
         return result
 
