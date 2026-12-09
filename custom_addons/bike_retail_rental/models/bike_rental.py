@@ -18,6 +18,7 @@ BOOKING_FIELDS = {
     "pickup_warehouse_id",
     "start_date",
     "end_date",
+    "deposit_expected",
 }
 
 TRANSITIONS = {
@@ -112,6 +113,26 @@ class BikeRental(models.Model):
         string="Total Price",
         compute="_compute_total_price",
         store=True,
+    )
+
+    company_id = fields.Many2one(
+        "res.company", related="pickup_warehouse_id.company_id", store=True, readonly=True,
+    )
+    currency_id = fields.Many2one(
+        "res.currency", related="company_id.currency_id", readonly=True,
+    )
+    service_product_id = fields.Many2one(
+        "product.product", string="Rental service for invoicing", ondelete="restrict",
+        check_company=True,
+        domain="[('type', '=', 'service'), ('sale_ok', '=', True), ('company_id', 'in', [False, company_id])]",
+    )
+    deposit_expected = fields.Monetary(
+        string="Expected deposit (planning only)", currency_field="currency_id", default=0.0,
+        help="Indicative amount only: this does not record a payment or accounting entry.",
+    )
+    invoice_ids = fields.One2many(
+        "account.move", "bike_rental_id", string="Rental invoices", readonly=True,
+        groups="account.group_account_invoice",
     )
 
     # ---------------------------------------------------------
@@ -253,6 +274,17 @@ class BikeRental(models.Model):
 
         if vals.get("state") == "confirmed" and BOOKING_FIELDS.intersection(vals):
             raise UserError(_("Save booking details before confirming the rental."))
+
+        if "service_product_id" in vals:
+            if not self.env.user.has_group(SALESPERSON_GROUP):
+                raise AccessError(_("Only a salesperson can select the rental service."))
+            if any(rental.state == "cancelled" for rental in self):
+                raise UserError(_("A cancelled rental cannot be invoiced."))
+            if self.env["account.move"].sudo().search_count([
+                ("bike_rental_id", "in", self.ids),
+                ("move_type", "=", "out_invoice"), ("state", "!=", "cancel"),
+            ]):
+                raise UserError(_("Cancel the existing invoice before changing the rental service."))
 
         # Booking information can only be modified by a salesperson
         # while the rental is still in draft.
@@ -431,6 +463,46 @@ class BikeRental(models.Model):
 
         self.write({"state": "cancelled"})
 
+    def action_create_draft_invoice(self):
+        """Prepare one draft invoice; accounting users decide whether to post it."""
+        self.ensure_one()
+        self.check_access("read")
+        self.env["account.move"].check_access("create")
+        if self.company_id not in self.env.companies:
+            raise AccessError(_("The rental belongs to an unavailable company."))
+        if self.state not in ("confirmed", "in_progress", "to_inspect", "done"):
+            raise UserError(_("Confirm the rental before preparing an invoice."))
+        if not self.service_product_id:
+            raise UserError(_("Select a rental service product before preparing an invoice."))
+        # Serialize requests for the same rental, including stale transactions.
+        self.env.cr.execute(SQL(
+            "UPDATE bike_rental SET write_date = write_date WHERE id = %s", self.id,
+        ))
+        existing = self.env["account.move"].sudo().search_count([
+            ("bike_rental_id", "=", self.id),
+            ("move_type", "=", "out_invoice"),
+            ("state", "!=", "cancel"),
+        ])
+        if existing:
+            raise UserError(_("An uncancelled invoice already exists for this rental."))
+        invoice = self.env["account.move"].with_company(self.company_id).create({
+            "move_type": "out_invoice",
+            "company_id": self.company_id.id,
+            "partner_id": self.customer_id.id,
+            "bike_rental_id": self.id,
+            "invoice_origin": self.reference,
+            "invoice_line_ids": [(0, 0, {
+                "product_id": self.service_product_id.id,
+                "name": _("Bicycle rental %(reference)s", reference=self.reference),
+                "quantity": 1,
+                "price_unit": self.total_price,
+            })],
+        })
+        return {
+            "type": "ir.actions.act_window", "res_model": "account.move",
+            "res_id": invoice.id, "view_mode": "form", "target": "current",
+        }
+
     # ---------------------------------------------------------
     # 13. Date validation
     # ---------------------------------------------------------
@@ -440,6 +512,18 @@ class BikeRental(models.Model):
 
         for rental in self:
             rental._validate_dates(rental.start_date, rental.end_date)
+
+    @api.constrains("deposit_expected", "service_product_id")
+    def _check_financial_inputs(self):
+        for rental in self:
+            if rental.deposit_expected < 0:
+                raise ValidationError(_("The expected deposit cannot be negative."))
+            if rental.service_product_id and (
+                rental.service_product_id.type != "service" or not rental.service_product_id.sale_ok
+                or (rental.service_product_id.company_id
+                    and rental.service_product_id.company_id != rental.company_id)
+            ):
+                raise ValidationError(_("Select a saleable service product for rental invoicing."))
 
     def _validate_dates(self, start_date, end_date):
         start = fields.Datetime.to_datetime(start_date)
