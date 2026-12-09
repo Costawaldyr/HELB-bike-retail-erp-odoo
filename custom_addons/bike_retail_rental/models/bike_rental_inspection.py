@@ -120,6 +120,7 @@ class BikeRentalInspection(models.Model):
         # The validated inspection owns this inventory status update.
         for inspection in inspections:
             if inspection.result == "failed":
+                # The mechanic role was checked above; do not grant full stock rights.
                 inspection.bicycle_id.sudo().write({"bike_state": "maintenance"})
 
         return inspections

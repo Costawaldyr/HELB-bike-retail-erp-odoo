@@ -58,6 +58,12 @@ docker compose ps
 
 Open [Odoo on localhost](http://127.0.0.1:8069/odoo). The [demo walkthrough](docs/demo-scenario.md) includes the commands to install the apps, load fictional data and run the automated tests.
 
+After loading the original scenario, the optional [fictional catalogue](docs/demo-scenario.md#catalogue-fictif-pour-les-démonstrations) adds 40 products, including 16 bicycle models with individual sale and rental serial numbers. It uses initial inventory adjustments and can be run again without resetting existing stock.
+
+Rental bicycles support daily, weekly and 30-day prices. The proposed calculation chooses the least expensive combination covering the requested days and freezes the rates when the booking is confirmed; the example rates and 30-day definition require client validation. See the [demonstration guide](docs/demo-scenario.md#catalogue-fictif-pour-les-démonstrations) for existing demo catalogues.
+
+The optional VIP module identifies customers exceeding a configurable threshold based on posted invoices and credit notes. Its accounting assumptions require client validation; the 1% discount is not yet implemented. Installation and tests are in the [VIP walkthrough](docs/demo-scenario.md#statut-vip).
+
 | What to check | Where to start | Verified result |
 |---|---|---|
 | Purchase, assembly, delivery and invoicing | Sales order `S00001` or customer reference `BIKESHOPPING-DEMO` | The serial `BS-DEMO-VENTE-001` is on the completed delivery and the customer invoice is posted. |
@@ -76,6 +82,7 @@ Open [Odoo on localhost](http://127.0.0.1:8069/odoo). The [demo walkthrough](doc
 | [Business Architecture](docs/business-architecture.md) | Top-Down architecture and business domains |
 | [Business Processes](docs/02-business-processes/README.md) | Purchasing, sales, rental and support workflows |
 | [GAP Analysis](docs/03-gap-analysis/README.md) | Community coverage, configurations and custom work |
+| [Avancement du projet](docs/avancement-2026-12-09.md) | État des exigences et estimation indicative au 9 décembre |
 | [Demo Scenario](docs/demo-scenario.md) | Local purchase, assembly, sale, invoice and rental walkthrough |
 | [Data Model](docs/01-data-model/README.md) | Overview of the conceptual and logical data models |
 | [MCD](docs/01-data-model/MCD.md) | Conceptual Data Model |
