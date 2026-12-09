@@ -45,6 +45,12 @@
         'demo/demo.xml',
     ],
 
+    'assets': {
+        'point_of_sale._assets_pos': [
+            'bike_retail_base/static/src/js/payment_check.js',
+        ],
+    },
+
     'installable': True,
     'application': True,
 }

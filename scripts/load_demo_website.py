@@ -19,12 +19,12 @@ def owned(env, model, key, values):
 
 
 def load_website_demo(env):
-    required = ("website_sale", "website_sale_stock", "website_sale_collect", "delivery")
+    required = ("website_sale", "website_sale_stock", "website_sale_collect", "delivery", "bike_retail_website")
     installed = set(env["ir.module.module"].search([
         ("name", "in", required), ("state", "=", "installed"),
     ]).mapped("name"))
     if set(required) != installed:
-        raise RuntimeError("Installer Boutique, stock web, retrait en magasin et livraison.")
+        raise RuntimeError("Installer Boutique, stock web, retrait en magasin, livraison et bike_retail_website.")
     website = env["website"].search([("company_id", "=", env.company.id)], limit=1)
     store = env["stock.warehouse"].search([
         ("company_id", "=", env.company.id), ("code", "=", "BDEMO"),
@@ -71,7 +71,10 @@ def load_website_demo(env):
     })
     print(f"Boutique fictive : {len(products)} accessoires et pièces publiés sur {website.name}.")
     print(f"Stock : {store.name} ; livraison fictive : {shipping.fixed_price} ; retrait : {pickup.fixed_price}.")
-    print("Les vélos ne sont pas publiés tant que le stock web ne distingue pas vente et location.")
+    bike = env.ref("bikeshopping_catalog_demo.product_CITY_01", raise_if_not_found=False)
+    if bike:
+        print(f"Stock web vendable du vélo {bike.name} : {website._get_product_available_qty(bike)}.")
+    print("Les vélos restent non publiés tant que la réservation de stock ne sélectionne pas exclusivement les numéros vendables.")
 
 
 load_website_demo(env)
