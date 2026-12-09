@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta
+
 from lxml import etree
 
 from odoo.exceptions import AccessError, UserError, ValidationError
@@ -202,9 +204,104 @@ class TestRentalWorkflow(TransactionCase):
         adjacent.action_confirm()
         self.assertEqual(adjacent.state, "confirmed")
 
+    def test_rental_rates_choose_cheapest_combination(self):
+        self.bike.write({
+            "daily_rental_price": 20,
+            "weekly_rental_price": 100,
+            "monthly_rental_price": 320,
+        })
+        start = datetime(2030, 1, 10, 9)
+        for days, expected in [(1, 20), (7, 100), (8, 120), (30, 320), (31, 340)]:
+            rental = self.rentals.create(self._booking_values(
+                start_date=start, end_date=start + timedelta(days=days),
+            ))
+            self.assertEqual(rental.duration, days)
+            self.assertEqual(rental.total_price, expected)
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            self.bike.write({"weekly_rental_price": -1})
+
+    def test_confirmed_rental_keeps_agreed_prices(self):
+        self.bike.write({"daily_rental_price": 20, "weekly_rental_price": 100})
+        rental = self.rentals.create(self._booking_values(
+            end_date="2030-01-18 09:00:00",
+        ))
+        rental.action_confirm()
+        self.assertEqual(rental.total_price, 120)
+        self.bike.write({"daily_rental_price": 50, "weekly_rental_price": 250})
+        self.assertEqual(rental.total_price, 120)
+        self.assertEqual(rental.daily_price, 20)
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            rental.write({"agreed_daily_price": 1})
+
+    def test_usage_cannot_change_while_a_rental_is_active(self):
+        rental = self.rentals.create(self._booking_values())
+        rental.action_confirm()
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            self.bike.write({"bike_usage": "sale"})
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            self.bike.write({"bike_usage": False})
+        rental.action_cancel()
+        self.bike.write({"bike_usage": "sale"})
+        self.assertEqual(self.bike.bike_usage, "sale")
+
+    def _sale_delivery(self, lot):
+        order = self.env["sale.order"].create({
+            "partner_id": self.customer.id,
+            "warehouse_id": self.warehouse.id,
+            "order_line": [(0, 0, {"product_id": lot.product_id.id, "product_uom_qty": 1})],
+        })
+        order.action_confirm()
+        delivery = order.picking_ids
+        delivery.action_assign()
+        self.assertEqual(len(delivery.move_line_ids), 1)
+        self.assertEqual(delivery.move_line_ids.lot_id, lot)
+        delivery.move_line_ids.picked = True
+        return delivery
+
+    def test_sale_delivery_rejects_rental_bicycle(self):
+        delivery = self._sale_delivery(self.bike)
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            delivery.button_validate()
+        self.assertNotEqual(delivery.state, "done")
+
+    def test_sale_delivery_accepts_sale_bicycle(self):
+        self.bike.write({"bike_usage": "sale"})
+        delivery = self._sale_delivery(self.bike)
+        delivery.button_validate()
+        self.assertEqual(delivery.state, "done")
+
+    def test_internal_transfer_allows_rental_bicycle(self):
+        destination = self.env["stock.location"].create({
+            "name": "Rental transfer test", "usage": "internal",
+            "location_id": self.warehouse.view_location_id.id,
+        })
+        transfer = self.env["stock.picking"].create({
+            "picking_type_id": self.warehouse.int_type_id.id,
+            "location_id": self.warehouse.lot_stock_id.id,
+            "location_dest_id": destination.id,
+            "move_ids": [(0, 0, {
+                "name": self.bike.product_id.name,
+                "product_id": self.bike.product_id.id,
+                "product_uom_qty": 1,
+                "product_uom": self.bike.product_id.uom_id.id,
+                "location_id": self.warehouse.lot_stock_id.id,
+                "location_dest_id": destination.id,
+            })],
+        })
+        transfer.action_confirm()
+        transfer.action_assign()
+        self.assertEqual(transfer.move_line_ids.lot_id, self.bike)
+        transfer.move_line_ids.picked = True
+        transfer.button_validate()
+        self.assertEqual(transfer.state, "done")
+
     def test_booking_requires_valid_dates_a_rental_bike_and_pickup_stock(self):
         with self.assertRaises(ValidationError), self.env.cr.savepoint():
             self.rentals.create(self._booking_values(end_date="2030-01-10 08:00:00"))
+
+        draft = self.rentals.create(self._booking_values())
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            draft.write({"end_date": "2030-01-10 08:00:00"})
 
         sale_bike = self.bike.copy({"name": "RENTAL-TEST-SALE", "bike_usage": "sale"})
         with self.assertRaises(ValidationError), self.env.cr.savepoint():

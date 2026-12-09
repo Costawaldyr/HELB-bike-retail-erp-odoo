@@ -122,6 +122,8 @@
                     <group string="Pricing">
                         <group>
                             <field name="daily_price" readonly="1"/>
+                            <field name="weekly_price" readonly="1"/>
+                            <field name="monthly_price" readonly="1"/>
                             <field name="total_price" readonly="1"/>
                         </group>
                     </group>

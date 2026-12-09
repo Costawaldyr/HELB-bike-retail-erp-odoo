@@ -120,7 +120,8 @@ class BikeRentalInspection(models.Model):
         # A damaged bicycle must remain under maintenance.
         for inspection in inspections:
             if inspection.result == "failed":
-                inspection.bicycle_id.bike_state = "maintenance"
+                # The mechanic role was checked above; do not grant full stock rights.
+                inspection.bicycle_id.sudo().write({"bike_state": "maintenance"})
 
         return inspections
 
@@ -171,7 +172,7 @@ class BikeRentalInspection(models.Model):
 
         for inspection in self:
             if inspection.result == "failed":
-                inspection.bicycle_id.bike_state = "maintenance"
+                inspection.bicycle_id.sudo().write({"bike_state": "maintenance"})
 
         return result
 

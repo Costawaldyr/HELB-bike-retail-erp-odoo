@@ -9,6 +9,13 @@ docker compose exec -T odoo /entrypoint.sh odoo -d bikeshopping_db -i bike_retai
 docker compose restart odoo
 ~~~
 
+Sur une base déjà créée après un changement de branche ou une fusion, mettre à niveau les modules avant de lancer les scénarios :
+
+~~~powershell
+docker compose exec -T odoo /entrypoint.sh odoo -d bikeshopping_db -u bike_retail_base,bike_retail_rental --no-http --stop-after-init
+docker compose restart odoo
+~~~
+
 Charger l'exemple fictif avec l'ORM Odoo. Le script s'arrête si la commande identifiée par la référence `BIKESHOPPING-DEMO` existe déjà.
 
 ~~~powershell
@@ -17,6 +24,29 @@ Get-Content -LiteralPath 'scripts/load_demo.py' -Raw -Encoding UTF8 | docker com
 ~~~
 
 Le script confirme et enregistre des opérations, y compris une facture client. L'exécuter sur une base de test. Les références des documents sont affichées à la fin.
+
+## Catalogue fictif pour les démonstrations
+
+Après avoir chargé le scénario ci-dessus, enrichir la même base de test :
+
+~~~powershell
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+Get-Content -LiteralPath 'scripts/load_catalog.py' -Raw -Encoding UTF8 | docker compose exec -T odoo /entrypoint.sh odoo shell -d bikeshopping_db --no-http --log-level=error
+~~~
+
+Le catalogue ajoute 16 modèles de vélos urbains, VTT, de route et électriques, ainsi que 12 accessoires et 12 pièces détachées. Chaque modèle possède un exemplaire de vente et un exemplaire de location, chacun identifié par un numéro de série. Les vélos sont placés dans le magasin fictif `BDEMO` ; les accessoires et pièces sont répartis entre ce magasin et la centrale. Les vélos de location ont des tarifs fictifs à la journée, à la semaine et pour 30 jours.
+
+Les prix, coûts et quantités sont des exemples, pas des données du client. Le stock initial est enregistré par inventaire ; il ne représente pas des achats. Les articles portent la référence `BS-MOCK-` et le suffixe « Démo ». Une relance ne remet pas les quantités à leur valeur initiale et ne modifie pas les articles déjà chargés. Si une référence existe déjà sans appartenir au jeu de données, l'import s'arrête pour éviter d'écraser des données.
+
+Dans **Inventaire → Produits**, rechercher `BS-MOCK` pour consulter les articles, puis ouvrir leurs quantités et numéros de série. Dans **Location de vélos**, créer une demande en choisissant le magasin fictif et un numéro contenant `-LOC-`. Ce catalogue ne crée ni achats, ni factures, ni réservations supplémentaires.
+
+Si le catalogue a été chargé avant l'ajout des tarifs semaine/mois, exécuter une fois la commande suivante. Elle ne modifie que les vélos fictifs dont les deux tarifs sont encore à zéro :
+
+~~~powershell
+Get-Content -LiteralPath 'scripts/load_demo_rental_rates.py' -Raw -Encoding UTF8 | docker compose exec -T odoo /entrypoint.sh odoo shell -d bikeshopping_db --no-http --log-level=error
+~~~
+
+Exemple : `BS-MOCK-CITY-01-LOC-001` vaut 18 € par jour, 90 € pour sept jours et 270 € pour 30 jours. Chaque période commencée de 24 heures compte pour un jour ; pour une durée mixte, le système utilise la combinaison la moins chère couvrant la durée. Un tarif semaine ou 30 jours à zéro désactive ce forfait. À la confirmation, les tarifs sont conservés sur la réservation ; une mise à niveau fige les tarifs actuels des anciennes réservations non brouillon. Ces règles et montants sont des hypothèses de démonstration à valider avec le client. La caution et la facturation restent à réaliser.
 
 Pour consulter les numéros dans l'interface, activer **Inventaire → Configuration → Paramètres → Lots et numéros de série**. Pour parcourir la démo avec l'administrateur local, lui attribuer les groupes **Bike Retail / Salesperson** et **Bike Retail / Mechanic** dans **Paramètres → Utilisateurs et sociétés → Utilisateurs**.
 
@@ -57,3 +87,5 @@ docker compose exec -T odoo /entrypoint.sh odoo -d bikeshopping_db -u bike_retai
 ~~~
 
 Le port interne 8075 permet d'exécuter les tests pendant que l'instance normale écoute sur 8069. Le rapport Odoo couvre les droits, les créneaux, les actions visibles, les états des lieux et le blocage pendant une intervention.
+
+Il couvre également la livraison d'un vélo de vente, le refus de livraison d'un vélo de location sur une commande de vente, son transfert interne et le refus de changer l'affectation d'un vélo lié à une location active. Le contrôle à la livraison ne bloque pas nécessairement la commande ou l'encaissement en caisse : Odoo peut laisser une livraison de caisse en attente après une erreur de stock. Il faut encore contrôler la caisse avant paiement et tester le site. Les confirmations simultanées et les changements d'affectation concurrents restent à sécuriser.

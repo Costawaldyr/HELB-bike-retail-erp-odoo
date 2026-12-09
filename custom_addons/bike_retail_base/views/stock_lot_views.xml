@@ -10,6 +10,8 @@
                     <field name="bike_usage"/>
                     <field name="bike_state" invisible="not bike_usage"/>
                     <field name="daily_rental_price" invisible="bike_usage != 'rental'"/>
+                    <field name="weekly_rental_price" invisible="bike_usage != 'rental'"/>
+                    <field name="monthly_rental_price" invisible="bike_usage != 'rental'"/>
                 </group>
             </xpath>
         </field>

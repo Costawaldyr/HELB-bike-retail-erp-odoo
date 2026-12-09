@@ -99,12 +99,13 @@ class BikeRental(models.Model):
     # 4. Pricing
     # ---------------------------------------------------------
 
-    daily_price = fields.Float(
-        string="Daily Rental Price",
-        related="bike_lot_id.daily_rental_price",
-        store=True,
-        readonly=True,
-    )
+    daily_price = fields.Float(string="Daily Rental Price", compute="_compute_prices", store=True)
+    weekly_price = fields.Float(string="Weekly Rental Price", compute="_compute_prices", store=True)
+    monthly_price = fields.Float(string="30-Day Rental Price", compute="_compute_prices", store=True)
+    agreed_daily_price = fields.Float(readonly=True, copy=False)
+    agreed_weekly_price = fields.Float(readonly=True, copy=False)
+    agreed_monthly_price = fields.Float(readonly=True, copy=False)
+    pricing_frozen = fields.Boolean(readonly=True, copy=False)
 
     total_price = fields.Float(
         string="Total Price",
@@ -174,11 +175,36 @@ class BikeRental(models.Model):
             else:
                 rental.duration = 0
 
-    @api.depends("duration", "daily_price")
-    def _compute_total_price(self):
-
+    @api.depends(
+        "bike_lot_id.daily_rental_price", "bike_lot_id.weekly_rental_price",
+        "bike_lot_id.monthly_rental_price", "pricing_frozen", "agreed_daily_price",
+        "agreed_weekly_price", "agreed_monthly_price",
+    )
+    def _compute_prices(self):
         for rental in self:
-            rental.total_price = rental.duration * rental.daily_price
+            if rental.pricing_frozen:
+                rental.daily_price = rental.agreed_daily_price
+                rental.weekly_price = rental.agreed_weekly_price
+                rental.monthly_price = rental.agreed_monthly_price
+            else:
+                rental.daily_price = rental.bike_lot_id.daily_rental_price
+                rental.weekly_price = rental.bike_lot_id.weekly_rental_price
+                rental.monthly_price = rental.bike_lot_id.monthly_rental_price
+
+    @api.depends("duration", "daily_price", "weekly_price", "monthly_price")
+    def _compute_total_price(self):
+        for rental in self:
+            # Least expensive combination covering the requested whole days.
+            # A zero weekly/monthly rate disables that package.
+            costs = [0.0]
+            for days in range(1, max(rental.duration, 0) + 1):
+                choices = [costs[days - 1] + rental.daily_price]
+                if rental.weekly_price:
+                    choices.append(costs[max(0, days - 7)] + rental.weekly_price)
+                if rental.monthly_price:
+                    choices.append(costs[max(0, days - 30)] + rental.monthly_price)
+                costs.append(min(choices))
+            rental.total_price = costs[-1]
 
     # ---------------------------------------------------------
     # 9. Create
@@ -188,6 +214,14 @@ class BikeRental(models.Model):
     def create(self, vals_list):
 
         for vals in vals_list:
+
+            if {"pricing_frozen", "agreed_daily_price", "agreed_weekly_price", "agreed_monthly_price"}.intersection(vals):
+                raise AccessError(_("Agreed prices are set when a rental is confirmed."))
+
+            start = fields.Datetime.to_datetime(vals.get("start_date"))
+            end = fields.Datetime.to_datetime(vals.get("end_date"))
+            if start and end and start >= end:
+                raise ValidationError(_("The end date must be after the start date."))
 
             # Every new rental must start in draft.
             if vals.get("state", "draft") != "draft":
@@ -212,6 +246,12 @@ class BikeRental(models.Model):
 
     def write(self, vals):
 
+        if {"pricing_frozen", "agreed_daily_price", "agreed_weekly_price", "agreed_monthly_price"}.intersection(vals):
+            raise AccessError(_("Agreed prices cannot be changed manually."))
+
+        if vals.get("state") == "confirmed" and BOOKING_FIELDS.intersection(vals):
+            raise UserError(_("Save booking details before confirming the rental."))
+
         # Booking information can only be modified by a salesperson
         # while the rental is still in draft.
         if BOOKING_FIELDS.intersection(vals):
@@ -225,6 +265,13 @@ class BikeRental(models.Model):
                 raise UserError(
                     _("Rental details can only be modified in draft.")
                 )
+
+            if "start_date" in vals or "end_date" in vals:
+                for rental in self:
+                    start = fields.Datetime.to_datetime(vals.get("start_date", rental.start_date))
+                    end = fields.Datetime.to_datetime(vals.get("end_date", rental.end_date))
+                    if start and end and start >= end:
+                        raise ValidationError(_("The end date must be after the start date."))
 
         # Validate every requested status transition.
         if "state" in vals:
@@ -271,6 +318,15 @@ class BikeRental(models.Model):
 
                     rental._check_return_maintenance()
 
+        if vals.get("state") == "confirmed":
+            for rental in self:
+                super(BikeRental, rental).write({
+                    "agreed_daily_price": rental.daily_price,
+                    "agreed_weekly_price": rental.weekly_price,
+                    "agreed_monthly_price": rental.monthly_price,
+                    "pricing_frozen": True,
+                })
+
         return super().write(vals)
 
     # ---------------------------------------------------------
@@ -301,6 +357,8 @@ class BikeRental(models.Model):
 
         self.ensure_one()
 
+        scrap_stage = self.env.ref("maintenance.stage_4", raise_if_not_found=False)
+
         failed_returns = self.inspection_ids.filtered(
             lambda inspection:
                 inspection.inspection_type == "return"
@@ -317,7 +375,7 @@ class BikeRental(models.Model):
                       "failed return inspection.")
                 )
 
-            if not request.stage_id.done or request.archive:
+            if not request.stage_id.done or request.archive or request.stage_id == scrap_stage:
                 raise ValidationError(
                     _("Complete the maintenance request for every "
                       "failed return inspection before closing the rental.")
@@ -340,14 +398,15 @@ class BikeRental(models.Model):
         self.write({"state": "to_inspect"})
 
         for rental in self:
-            rental.bike_lot_id.bike_state = "maintenance"
+            # The role check occurs in write(); this updates only the linked lot.
+            rental.bike_lot_id.sudo().write({"bike_state": "maintenance"})
 
     def action_validate_inspection(self):
 
         self.write({"state": "done"})
 
         for rental in self:
-            rental.bike_lot_id.bike_state = "available"
+            rental.bike_lot_id.sudo().write({"bike_state": "available"})
 
     def action_cancel(self):
 

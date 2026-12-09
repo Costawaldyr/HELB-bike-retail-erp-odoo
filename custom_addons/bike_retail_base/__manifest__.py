@@ -27,6 +27,7 @@
         'contacts',
         'stock',
         'sale_management',
+        'sale_stock',
         'point_of_sale',
     ],
 
