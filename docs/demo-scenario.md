@@ -66,7 +66,7 @@ Get-Content -LiteralPath 'scripts/load_demo_business.py' -Raw -Encoding UTF8 | d
 Get-Content -LiteralPath 'scripts/load_demo_website.py' -Raw -Encoding UTF8 | docker compose exec -T odoo /entrypoint.sh odoo shell -d bikeshopping_db --no-http --log-level=error
 ~~~
 
-- **Magasins :** dix entrepôts de magasin et dix caisses fictives avec leurs journaux, tous liés à la centrale comme source de réapprovisionnement. Seul le magasin Bruxelles contient initialement les articles du catalogue. Les seuils de commande, l'approvisionnement automatique et une vente avec clôture de caisse restent à tester.
+- **Magasins :** dix entrepôts de magasin et dix caisses fictives avec leurs journaux, tous liés à la centrale comme source de réapprovisionnement. Le script retrouve les magasins des deux jeux de données au lieu d'en créer d'autres. Une vente avec clôture de caisse reste à tester.
 - **CRM, événements, recrutement :** trois opportunités et un devis en brouillon lié, deux événements et quatre inscriptions, deux postes et quatre candidatures. Les exemples n'ont pas d'adresses e-mail ni de relances automatiques ; leur chargement ne contacte personne.
 - **Boutique locale :** 22 accessoires et pièces sont publiés à l'adresse `/shop`, avec le stock de Bruxelles, une livraison fictive à 8 € et un retrait à 0 €. La configuration modifie l'entrepôt du site de la société de test. D'autres modes de livraison natifs peuvent aussi être présents ; il reste à les revoir avant démonstration. Les vélos ne sont pas publiés : le stock web doit encore distinguer les exemplaires à vendre de ceux à louer. Le paiement et les commandes web complètes restent à tester.
 
@@ -134,7 +134,9 @@ Get-Content -LiteralPath 'scripts/load_operations_demo.py' -Raw -Encoding UTF8 |
 docker compose restart odoo
 ~~~
 
-Le script réutilise le magasin de Bruxelles et ajoute neuf magasins fictifs. Il affiche les références créées. Une nouvelle exécution reconnaît la commande `BIKESHOPPING-DEMO-RESEAU` et évite de dupliquer le scénario.
+Le script réutilise les dix magasins de `load_demo_stores.py`, ou les crée s'ils n'existent pas encore. Il reconnaît aussi les anciens codes `BDS02` à `BDS10`. Si les deux versions d'un même magasin existent déjà, il s'arrête pour éviter d'en choisir ou supprimer une arbitrairement. Une nouvelle exécution reconnaît la commande `BIKESHOPPING-DEMO-RESEAU` et évite de dupliquer le scénario.
+
+Sur la base de test locale, les deux scripts ont été exécutés puis relancés : une centrale et dix magasins sont présents, avec une commande réseau, onze règles de réapprovisionnement, deux kits par magasin et quatre kits restants à la centrale. La référence de la commande observée est `P00003` ; elle peut être différente sur une autre base.
 
 | Application | Vérification |
 | --- | --- |
@@ -154,9 +156,17 @@ Le port interne 8075 permet d'exécuter les tests pendant que l'instance normale
 
 Il couvre également la livraison d'un vélo de vente, le refus de livraison d'un vélo de location sur une commande de vente, son transfert interne et le refus de changer l'affectation d'un vélo lié à une location active. Le contrôle à la livraison ne bloque pas nécessairement la commande ou l'encaissement en caisse : Odoo peut laisser une livraison de caisse en attente après une erreur de stock. Il faut encore contrôler la caisse avant paiement et tester le site. Les changements d'affectation concurrents restent à sécuriser.
 
-Le test de concurrence utilise deux transactions PostgreSQL sur le vélo de démo. Il vérifie l'attente de la seconde confirmation, la reprise après abandon et le rejet d'une transaction qui travaille sur une version devenue obsolète. Les réservations créées par le test sont annulées par retour arrière de la transaction.
+Le test de concurrence utilise deux transactions PostgreSQL sur le vélo de démo. Il vérifie l'attente de la seconde confirmation, la reprise après abandon et le rejet d'une transaction qui travaille sur une version devenue obsolète. Il teste aussi réservation puis changement d'affectation, et l'ordre inverse. Les réservations et changements d'affectation du test sont annulés par retour arrière. Ce contrôle ne simule pas encore deux requêtes HTTP complètes avec reprise automatique après une confirmation concurrente validée.
 
 ~~~powershell
 $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 Get-Content -LiteralPath 'scripts/check_rental_concurrency.py' -Raw -Encoding UTF8 | docker compose exec -T odoo /entrypoint.sh odoo shell -d bikeshopping_db --no-http --log-level=critical
 ~~~
+
+## Facture de location et caution prévisionnelle
+
+Après mise à niveau de `bike_retail_rental`, créer un produit **service vendable** de test et régler les taxes de test appropriées. Dans une demande de location, renseigner le service à utiliser pour la facturation et, si souhaité, le montant de caution prévisionnel. Confirmer la demande. Un utilisateur ayant accès à la location et aux factures peut choisir **Prepare draft invoice** ; la facture client est créée en brouillon et reste liée à la location. Le service peut être choisi après confirmation tant qu'aucune facture non annulée n'existe.
+
+Le montant calculé de la location est transmis comme prix unitaire de la ligne ; Odoo applique les taxes configurées sur le produit et la facture. Une deuxième facture non annulée est refusée ; après annulation d'une facture, un nouveau brouillon peut être créé. Aucune facture n'est automatiquement comptabilisée ni payée.
+
+**La caution est uniquement un montant prévu** : elle ne crée ni paiement, ni écriture, ni remboursement. Le traitement comptable de la caution, la facturation des dégâts, la fiscalité et les modalités de règlement restent à valider avec le client. Voir [règles et questions financières](location-finance.md).

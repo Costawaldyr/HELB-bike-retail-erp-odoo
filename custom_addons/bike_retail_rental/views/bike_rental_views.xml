@@ -78,6 +78,12 @@
                             invisible="state not in ('draft', 'confirmed')"
                             confirm="Do you really want to cancel this reservation?"/>
 
+                    <button name="action_create_draft_invoice"
+                            type="object"
+                            string="Prepare draft invoice"
+                            groups="account.group_account_invoice"
+                            invisible="state in ('draft', 'cancelled')"/>
+
                     <field name="state"
                            widget="statusbar"
                            statusbar_visible="draft,confirmed,in_progress,to_inspect,done"/>
@@ -85,6 +91,9 @@
                 </header>
 
                 <sheet>
+
+                    <field name="company_id" invisible="1"/>
+                    <field name="currency_id" invisible="1"/>
 
                     <div class="oe_title">
                         <div class="text-muted">
@@ -125,7 +134,21 @@
                             <field name="weekly_price" readonly="1"/>
                             <field name="monthly_price" readonly="1"/>
                             <field name="total_price" readonly="1"/>
+                            <field name="service_product_id" readonly="state == 'cancelled'"/>
+                            <field name="deposit_expected" readonly="state != 'draft'"/>
                         </group>
+                    </group>
+
+                    <group string="Rental invoices" groups="account.group_account_invoice">
+                        <field name="invoice_ids" readonly="1" nolabel="1">
+                            <list create="false" delete="false">
+                                <field name="name"/>
+                                <field name="invoice_date"/>
+                                <field name="state"/>
+                                <field name="amount_total"/>
+                                <field name="currency_id" column_invisible="True"/>
+                            </list>
+                        </field>
                     </group>
 
                     <!-- Departure and return inspections -->

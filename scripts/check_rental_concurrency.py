@@ -56,5 +56,40 @@ def check_concurrent_confirmations(env):
         second.rollback()
         print("Version devenue obsolète : PostgreSQL impose une nouvelle lecture.")
 
+    with env.registry.cursor() as first, env.registry.cursor() as second:
+        confirmed = api.Environment(first, seller.id, {})["bike.rental"].create(booking.copy())
+        other_bike = api.Environment(second, env.uid, {})["stock.lot"].browse(booking["bike_lot_id"])
+        confirmed.action_confirm()
+        try:
+            with second.savepoint():
+                second.execute("SET LOCAL lock_timeout = '500ms'")
+                other_bike.write({"bike_usage": "sale"})
+        except LockNotAvailable:
+            pass
+        else:
+            raise AssertionError("Le changement d'affectation a ignoré une confirmation en cours.")
+        first.rollback()
+        other_bike.write({"bike_usage": "sale"})
+        second.rollback()
+        print("Confirmation et changement d'affectation : attente, puis reprise après abandon.")
+
+    with env.registry.cursor() as first, env.registry.cursor() as second:
+        booking_to_confirm = api.Environment(second, seller.id, {})["bike.rental"].create(booking.copy())
+        first_bike = api.Environment(first, env.uid, {})["stock.lot"].browse(booking["bike_lot_id"])
+        first_bike.write({"bike_usage": "sale"})
+        first_bike.flush_recordset(["bike_usage"])
+        try:
+            with second.savepoint():
+                second.execute("SET LOCAL lock_timeout = '500ms'")
+                booking_to_confirm.action_confirm()
+        except LockNotAvailable:
+            pass
+        else:
+            raise AssertionError("La confirmation a ignoré un changement d'affectation en cours.")
+        first.rollback()
+        booking_to_confirm.action_confirm()
+        second.rollback()
+        print("Changement d'affectation et confirmation : attente, puis reprise après abandon.")
+
 
 check_concurrent_confirmations(env)

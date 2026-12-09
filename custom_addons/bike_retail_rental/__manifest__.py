@@ -14,7 +14,7 @@
     # Check https://github.com/odoo/odoo/blob/15.0/odoo/addons/base/data/ir_module_category_data.xml
     # for the full list
     'category': 'Operations',
-    'version': '18.0.1.3.0',
+    'version': '18.0.1.4.0',
     'license': 'LGPL-3',
 
     # any module necessary for this one to work correctly
@@ -22,6 +22,7 @@
         'base',
         'contacts',
         'stock',
+        'account',
         'bike_retail_base',
         'maintenance',
     ],

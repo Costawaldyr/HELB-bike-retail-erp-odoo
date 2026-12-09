@@ -25,6 +25,12 @@ class TestRentalWorkflow(TransactionCase):
             email="mechanic@example.invalid",
             groups="base.group_user,bike_retail_base.group_bike_mechanic",
         )
+        cls.invoice_user = new_test_user(
+            fixture_env,
+            login="bike_rental_test_invoice_user",
+            email="invoice@example.invalid",
+            groups="base.group_user,bike_retail_base.group_bike_salesperson,account.group_account_invoice",
+        )
         cls.workshop_colleague = new_test_user(
             fixture_env,
             login="bike_rental_test_workshop_colleague",
@@ -204,6 +210,82 @@ class TestRentalWorkflow(TransactionCase):
         adjacent.action_confirm()
         self.assertEqual(adjacent.state, "confirmed")
 
+    def test_cancellation_releases_the_time_slot(self):
+        rental = self.rentals.create(self._booking_values())
+        rental.action_confirm()
+        rental.action_cancel()
+        self.assertEqual(rental.state, "cancelled")
+        replacement = self.rentals.create(self._booking_values())
+        replacement.action_confirm()
+        self.assertEqual(replacement.state, "confirmed")
+
+    def test_late_return_blocks_next_handover_until_inspection(self):
+        first = self.rentals.create(self._booking_values())
+        first.action_confirm()
+        next_rental = self.rentals.create(self._booking_values(
+            start_date="2030-01-10 17:00:00", end_date="2030-01-11 17:00:00",
+        ))
+        next_rental.action_confirm()
+        inspections = self.env["bike.rental.inspection"].with_user(self.mechanic)
+        inspections.create({"rental_id": first.id, "inspection_type": "departure", "result": "passed"})
+        first.action_start_rental()
+        inspections.create({"rental_id": next_rental.id, "inspection_type": "departure", "result": "passed"})
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            next_rental.action_start_rental()
+        with self.assertRaises(UserError), self.env.cr.savepoint():
+            first.action_cancel()
+        first.action_register_return()
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            next_rental.action_start_rental()
+        inspections.create({"rental_id": first.id, "inspection_type": "return", "result": "passed"})
+        first.with_user(self.mechanic).action_validate_inspection()
+        next_rental.action_start_rental()
+        self.assertEqual(next_rental.state, "in_progress")
+
+    def test_draft_invoice_is_linked_and_does_not_record_deposit(self):
+        service = self.env["product.product"].create({
+            "name": "Test rental service", "type": "service", "sale_ok": True,
+            "taxes_id": [(5, 0, 0)],
+        })
+        self.bike.daily_rental_price = 25
+        rental = self.rentals.create(self._booking_values(
+            service_product_id=service.id, deposit_expected=100,
+        ))
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            rental.action_create_draft_invoice()
+        rental.action_confirm()
+        invoice_action = rental.with_user(self.invoice_user).action_create_draft_invoice()
+        invoice = self.env["account.move"].browse(invoice_action["res_id"])
+        self.assertEqual(invoice.state, "draft")
+        self.assertEqual(invoice.bike_rental_id, rental)
+        self.assertEqual(invoice.partner_id, self.customer)
+        self.assertEqual(invoice.invoice_line_ids.price_unit, 25)
+        self.assertEqual(invoice.amount_total, 25)
+        self.assertEqual(rental.deposit_expected, 100)
+        with self.assertRaises(UserError), self.env.cr.savepoint():
+            rental.with_user(self.invoice_user).action_create_draft_invoice()
+        with self.assertRaises(UserError), self.env.cr.savepoint():
+            rental.write({"service_product_id": False})
+        invoice.button_cancel()
+        replacement = rental.with_user(self.invoice_user).action_create_draft_invoice()
+        self.assertNotEqual(invoice.id, replacement["res_id"])
+
+    def test_invoice_requires_confirmed_rental_and_valid_inputs(self):
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            self.rentals.create(self._booking_values(deposit_expected=-1))
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            self.rentals.create(self._booking_values(service_product_id=self.bike.product_id.id))
+        rental = self.rentals.create(self._booking_values())
+        with self.assertRaises(UserError), self.env.cr.savepoint():
+            rental.with_user(self.invoice_user).action_create_draft_invoice()
+        rental.action_confirm()
+        with self.assertRaises(UserError), self.env.cr.savepoint():
+            rental.with_user(self.invoice_user).action_create_draft_invoice()
+        service = self.env["product.product"].create({"name": "Late service choice", "type": "service"})
+        rental.write({"service_product_id": service.id})
+        invoice_action = rental.with_user(self.invoice_user).action_create_draft_invoice()
+        self.assertTrue(invoice_action["res_id"])
+
     def test_rental_rates_choose_cheapest_combination(self):
         self.bike.write({
             "daily_rental_price": 20,
@@ -344,3 +426,7 @@ class TestRentalWorkflow(TransactionCase):
         mechanic_view = self.rentals.with_user(self.mechanic).get_view(view.id, "form")
         mechanic_form = etree.fromstring(mechanic_view["arch"])
         self.assertIsNone(mechanic_form.find(".//button[@name='action_register_return']"))
+        self.assertIsNone(seller_form.find(".//button[@name='action_create_draft_invoice']"))
+        invoice_view = self.rentals.with_user(self.invoice_user).get_view(view.id, "form")
+        invoice_form = etree.fromstring(invoice_view["arch"])
+        self.assertIsNotNone(invoice_form.find(".//button[@name='action_create_draft_invoice']"))

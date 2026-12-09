@@ -3,6 +3,9 @@
 from datetime import timedelta
 
 from odoo import Command, fields
+from odoo.addons.bike_retail_rental.demo_stores import (
+    ensure_demo_stores, find_central_warehouse,
+)
 
 
 DEMO_REFERENCE = "BIKESHOPPING-DEMO"
@@ -25,23 +28,9 @@ def finish_pickings(pickings):
 
 
 def configure_distribution(env, sale, supplier):
-    warehouses = env["stock.warehouse"].with_company(sale.company_id)
     first_store = sale.warehouse_id
-    central = warehouses.search([
-        ("company_id", "=", sale.company_id.id), ("id", "!=", first_store.id),
-    ], order="id", limit=1)
-    if not central:
-        raise RuntimeError("L'entrepôt central du scénario de base est introuvable.")
-    first_store.write({"resupply_wh_ids": [Command.link(central.id)]})
-    stores = first_store | warehouses.create([
-        {
-            "name": f"Magasin {number:02d} - Démo",
-            "code": f"BDS{number:02d}",
-            "company_id": central.company_id.id,
-            "resupply_wh_ids": [Command.link(central.id)],
-        }
-        for number in range(2, 11)
-    ])
+    central = find_central_warehouse(env, sale.company_id, first_store)
+    stores, _created = ensure_demo_stores(env, sale.company_id, first_store, central)
 
     accessory = env["product.product"].create({
         "name": "Kit d'éclairage - Démo réseau",
