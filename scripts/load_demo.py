@@ -180,7 +180,7 @@ def load_demo(env):
         "end_date": now - timedelta(days=1),
     }
     rentals = env["bike.rental"].with_user(seller)
-    rental = rentals.create(booking)
+    rental = rentals.create(booking.copy())
     rental.action_confirm()
     inspections = env["bike.rental.inspection"].with_user(mechanic)
     inspections.create({

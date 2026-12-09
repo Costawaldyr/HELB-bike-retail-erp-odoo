@@ -6,6 +6,7 @@ from math import ceil
 
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.tools import SQL
 
 
 SALESPERSON_GROUP = "bike_retail_base.group_bike_salesperson"
@@ -230,6 +231,7 @@ class BikeRental(models.Model):
                 )
 
             vals["state"] = "draft"
+            self._validate_dates(vals.get("start_date"), vals.get("end_date"))
 
             # Generate a unique reference using the rental sequence.
             if vals.get("reference", "New") == "New":
@@ -318,6 +320,22 @@ class BikeRental(models.Model):
 
                     rental._check_return_maintenance()
 
+            self.check_access("write")
+            bikes = self.bike_lot_id
+            if "bike_lot_id" in vals:
+                bikes = self.env["stock.lot"].browse(vals["bike_lot_id"])
+            if bikes:
+                # Write a row version so a concurrent transaction with a stale
+                # snapshot is retried before it can check bicycle availability.
+                # Lock multiple bicycles in ID order to avoid lock inversion.
+                self.env.cr.execute(SQL("""
+                    UPDATE stock_lot SET write_date = write_date
+                    WHERE id IN (
+                        SELECT id FROM stock_lot
+                        WHERE id = ANY(%s) ORDER BY id FOR NO KEY UPDATE
+                    )
+                """, bikes.ids))
+
         if vals.get("state") == "confirmed":
             for rental in self:
                 super(BikeRental, rental).write({
@@ -364,6 +382,7 @@ class BikeRental(models.Model):
                 inspection.inspection_type == "return"
                 and inspection.result == "failed"
         )
+        scrapped_stage = self.env.ref("maintenance.stage_4", raise_if_not_found=False)
 
         for inspection in failed_returns:
 
@@ -420,15 +439,13 @@ class BikeRental(models.Model):
     def _check_dates(self):
 
         for rental in self:
+            rental._validate_dates(rental.start_date, rental.end_date)
 
-            if (
-                rental.start_date
-                and rental.end_date
-                and rental.start_date >= rental.end_date
-            ):
-                raise ValidationError(
-                    _("The end date must be after the start date.")
-                )
+    def _validate_dates(self, start_date, end_date):
+        start = fields.Datetime.to_datetime(start_date)
+        end = fields.Datetime.to_datetime(end_date)
+        if start and end and start >= end:
+            raise ValidationError(_("The end date must be after the start date."))
 
     # ---------------------------------------------------------
     # 14. Bicycle validation

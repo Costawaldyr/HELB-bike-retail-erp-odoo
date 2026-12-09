@@ -117,7 +117,7 @@ class BikeRentalInspection(models.Model):
 
         inspections = super().create(vals_list)
 
-        # A damaged bicycle must remain under maintenance.
+        # The validated inspection owns this inventory status update.
         for inspection in inspections:
             if inspection.result == "failed":
                 # The mechanic role was checked above; do not grant full stock rights.

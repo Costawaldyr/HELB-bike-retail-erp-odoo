@@ -69,7 +69,8 @@ The optional VIP module identifies customers exceeding a configurable threshold 
 | Purchase, assembly, delivery and invoicing | Sales order `S00001` or customer reference `BIKESHOPPING-DEMO` | The serial `BS-DEMO-VENTE-001` is on the completed delivery and the customer invoice is posted. |
 | Counter rental | **Location de vélos → Demandes de réservation**, serial `BS-DEMO-LOC-001` | The seeded demo has one completed rental with both inspections and one draft to replay. |
 | Workshop after a failed return check | **États des lieux → Ouvrir l'intervention** on the failed return check | A linked corrective maintenance request must be completed before the mechanic can record a new conforming return check. |
-| Rental rules | [Automated tests](docs/demo-scenario.md#tests-automatisés) | Eight tests passed on Odoo 18, covering roles, stock, overlap, inspections and release after maintenance. |
+| Rental rules | [Automated tests](docs/demo-scenario.md#tests-automatisés) | Eight tests cover roles, stock, overlaps, inspections and release after maintenance. A separate check verifies concurrent confirmations over two PostgreSQL transactions. |
+| Store network, CRM and recruitment | [Extended demo](docs/demo-scenario.md#réseau-de-magasins-crm-et-recrutement) | The central warehouse replenishes ten demo stores. The demo also includes a CRM quotation, a local event registration, a targeted draft campaign and a recruitment decision. |
 
 ## Documentation
 
@@ -97,7 +98,7 @@ The optional VIP module identifies customers exceeding a configurable threshold 
 
 ## Project Status
 
-**Status:** The local demo covers purchase, assembly, serialized stock transfer, sale and invoicing. Counter rental covers handover, inspections and corrective maintenance before a bicycle returns to service. The GAP analysis tracks the remaining features and configurations.
+The local demo covers purchase, assembly, serialized stock transfer, sale and invoicing. Counter rental covers handover, inspections and corrective maintenance before a bicycle returns to service. The extended demo covers distribution to ten stores, CRM, events, marketing and recruitment. The [GAP analysis](docs/03-gap-analysis/README.md#avancement-fonctionnel-de-la-base-de-test) records 8.5 out of 17 functional workstreams using partial credit.
 
 ## Academic Context
 
