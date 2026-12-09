@@ -19,4 +19,12 @@ class TestPosSerials(TransactionCase):
         for serials in ([rental.name], [], ["UNKNOWN"]):
             with self.assertRaises(ValidationError):
                 orders.check_bike_serials_before_payment([{**line, "serials": serials}], self.env.company.id)
+        with self.assertRaises(ValidationError):
+            orders.check_bike_serials_before_payment(
+                [{**line, "qty": 2, "serials": [sale.name, sale.name]}], self.env.company.id,
+            )
+        sale2 = sale.copy({"name": "SALE-002"})
+        self.assertTrue(orders.check_bike_serials_before_payment(
+            [{**line, "qty": 2, "serials": [sale.name, sale2.name]}], self.env.company.id,
+        ))
         self.assertTrue(orders.check_bike_serials_before_payment([{**line, "qty": -1, "serials": []}], self.env.company.id))
