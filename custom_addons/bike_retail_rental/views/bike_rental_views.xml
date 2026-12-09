@@ -84,6 +84,12 @@
                             groups="account.group_account_invoice"
                             invisible="state in ('draft', 'cancelled')"/>
 
+                    <button name="action_open_damage_invoice_wizard"
+                            type="object"
+                            string="Préparer facture de dégâts"
+                            groups="account.group_account_invoice"
+                            invisible="state not in ('to_inspect', 'done')"/>
+
                     <field name="state"
                            widget="statusbar"
                            statusbar_visible="draft,confirmed,in_progress,to_inspect,done"/>
@@ -149,6 +155,24 @@
                                 <field name="currency_id" column_invisible="True"/>
                             </list>
                         </field>
+                    </group>
+
+                    <group string="Paiements liés à la caution" groups="account.group_account_invoice">
+                        <p>Les paiements liés ont une écriture comptabilisée ; leur rapprochement bancaire reste à vérifier.</p>
+                        <field name="deposit_payment_link_ids" nolabel="1">
+                            <list editable="bottom" delete="false">
+                                <field name="payment_id" options="{'no_create': True}"/>
+                                <field name="payment_date" readonly="1"/>
+                                <field name="payment_type" readonly="1"/>
+                                <field name="payment_amount" readonly="1"/>
+                                <field name="payment_state" readonly="1"/>
+                                <field name="currency_id" column_invisible="True"/>
+                            </list>
+                        </field>
+                        <field name="deposit_linked_incoming" readonly="1"/>
+                        <field name="deposit_linked_outgoing" readonly="1"/>
+                        <field name="deposit_linked_balance" readonly="1"/>
+                        <field name="deposit_links_need_review" readonly="1"/>
                     </group>
 
                     <!-- Departure and return inspections -->

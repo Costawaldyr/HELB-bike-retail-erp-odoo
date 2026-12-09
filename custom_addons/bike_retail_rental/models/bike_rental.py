@@ -134,6 +134,25 @@ class BikeRental(models.Model):
         "account.move", "bike_rental_id", string="Rental invoices", readonly=True,
         groups="account.group_account_invoice",
     )
+    deposit_payment_link_ids = fields.One2many(
+        "bike.rental.deposit.payment", "rental_id", string="Paiements liés à la caution",
+        groups="account.group_account_invoice", copy=False,
+    )
+    deposit_linked_incoming = fields.Monetary(
+        compute="_compute_deposit_links", currency_field="currency_id", groups="account.group_account_invoice",
+        string="Paiements entrants liés",
+    )
+    deposit_linked_outgoing = fields.Monetary(
+        compute="_compute_deposit_links", currency_field="currency_id", groups="account.group_account_invoice",
+        string="Paiements sortants liés",
+    )
+    deposit_linked_balance = fields.Monetary(
+        compute="_compute_deposit_links", currency_field="currency_id", groups="account.group_account_invoice",
+        string="Différence des paiements liés",
+    )
+    deposit_links_need_review = fields.Boolean(
+        compute="_compute_deposit_links", groups="account.group_account_invoice", string="Liens à vérifier",
+    )
 
     # ---------------------------------------------------------
     # 5. Rental status
@@ -228,6 +247,24 @@ class BikeRental(models.Model):
                 costs.append(min(choices))
             rental.total_price = costs[-1]
 
+    @api.depends(
+        "deposit_payment_link_ids", "deposit_payment_link_ids.payment_id.state",
+        "deposit_payment_link_ids.payment_id.move_id.state", "deposit_payment_link_ids.payment_id.amount",
+        "deposit_payment_link_ids.payment_id.payment_type", "deposit_payment_link_ids.payment_id.reconciled_invoice_ids",
+    )
+    def _compute_deposit_links(self):
+        link_model = self.env["bike.rental.deposit.payment"]
+        for rental in self:
+            links = rental.deposit_payment_link_ids
+            valid = links.filtered(lambda link: link_model._valid_payment(rental, link.payment_id))
+            incoming = sum(valid.filtered(lambda link: link.payment_type == "inbound").mapped("payment_amount"))
+            outgoing = sum(valid.filtered(lambda link: link.payment_type == "outbound").mapped("payment_amount"))
+            rental.deposit_linked_incoming = incoming
+            rental.deposit_linked_outgoing = outgoing
+            rental.deposit_linked_balance = incoming - outgoing
+            rental.deposit_links_need_review = (len(valid) != len(links) or
+                rental.currency_id.compare_amounts(outgoing, incoming) > 0)
+
     # ---------------------------------------------------------
     # 9. Create
     # ---------------------------------------------------------
@@ -283,6 +320,7 @@ class BikeRental(models.Model):
             if self.env["account.move"].sudo().search_count([
                 ("bike_rental_id", "in", self.ids),
                 ("move_type", "=", "out_invoice"), ("state", "!=", "cancel"),
+                ("bike_rental_damage_inspection_id", "=", False),
             ]):
                 raise UserError(_("Cancel the existing invoice before changing the rental service."))
 
@@ -482,6 +520,7 @@ class BikeRental(models.Model):
             ("bike_rental_id", "=", self.id),
             ("move_type", "=", "out_invoice"),
             ("state", "!=", "cancel"),
+            ("bike_rental_damage_inspection_id", "=", False),
         ])
         if existing:
             raise UserError(_("An uncancelled invoice already exists for this rental."))
@@ -501,6 +540,17 @@ class BikeRental(models.Model):
         return {
             "type": "ir.actions.act_window", "res_model": "account.move",
             "res_id": invoice.id, "view_mode": "form", "target": "current",
+        }
+
+    def action_open_damage_invoice_wizard(self):
+        self.ensure_one()
+        self.check_access("read")
+        self.env["account.move"].check_access("create")
+        if self.state not in ("to_inspect", "done"):
+            raise UserError(_("Damage can only be invoiced after the bicycle is returned."))
+        return {
+            "type": "ir.actions.act_window", "res_model": "bike.rental.damage.invoice.wizard",
+            "view_mode": "form", "target": "new", "context": {"default_rental_id": self.id},
         }
 
     # ---------------------------------------------------------
@@ -614,7 +664,8 @@ class BikeRental(models.Model):
                 continue
 
             other_rentals = [
-                ("id", "!=", rental.id),
+                # New records are also used for a read-only availability preview.
+                ("id", "!=", rental.id or 0),
                 ("bike_lot_id", "=", rental.bike_lot_id.id),
             ]
 

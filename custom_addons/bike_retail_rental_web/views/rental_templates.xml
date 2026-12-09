@@ -1,0 +1,83 @@
+<odoo>
+    <record id="menu_online_rental" model="website.menu">
+        <field name="name">Louer un vélo</field>
+        <field name="url">/location/velos</field>
+        <field name="parent_id" ref="website.main_menu"/>
+        <field name="sequence" type="int">60</field>
+    </record>
+
+    <template id="rental_search" name="Louer un vélo">
+        <t t-call="website.layout">
+            <main class="container py-5">
+                <h1>Louer un vélo</h1>
+                <p>Choisissez un magasin et une période. Les heures sont indiquées dans le fuseau <strong t-esc="timezone_name"/>.</p>
+                <div t-if="error" class="alert alert-warning" role="alert" t-esc="error"/>
+                <form action="/location/velos" method="get" class="row g-3 mb-4">
+                    <div class="col-md-4"><label for="store_id" class="form-label">Magasin</label>
+                        <select id="store_id" name="store_id" class="form-select" required="required">
+                            <option value="">Sélectionner un magasin</option>
+                            <t t-foreach="stores" t-as="store">
+                                <option t-att-value="store['id']" t-att-selected="str(store['id']) == selected_store" t-esc="store['name']"/>
+                            </t>
+                        </select>
+                    </div>
+                    <div class="col-md-3"><label for="start" class="form-label">Départ</label>
+                        <input id="start" name="start" type="datetime-local" class="form-control" t-att-value="start_value" required="required"/>
+                    </div>
+                    <div class="col-md-3"><label for="end" class="form-label">Retour</label>
+                        <input id="end" name="end" type="datetime-local" class="form-control" t-att-value="end_value" required="required"/>
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end"><button class="btn btn-primary" type="submit">Chercher</button></div>
+                </form>
+                <t t-if="searched">
+                    <h2>Vélos disponibles</h2>
+                    <p t-if="not bicycles">Aucun vélo disponible pour cette période et ce magasin.</p>
+                    <div t-foreach="bicycles" t-as="bicycle" class="border rounded p-3 mb-3">
+                        <h3 class="h5" t-esc="bicycle['product']"/>
+                        <p>Numéro : <span t-esc="bicycle['serial']"/> · Total indicatif : <span t-esc="'%.2f' % bicycle['total']"/> <span t-esc="bicycle['currency']"/></p>
+                        <form action="/location/velos/reserver" method="post">
+                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                            <input type="hidden" name="store_id" t-att-value="selected_store"/>
+                            <input type="hidden" name="start" t-att-value="start_value"/>
+                            <input type="hidden" name="end" t-att-value="end_value"/>
+                            <input type="hidden" name="bicycle_id" t-att-value="bicycle['id']"/>
+                            <button type="submit" class="btn btn-primary">Confirmer cette réservation</button>
+                        </form>
+                    </div>
+                </t>
+                <p><a href="/my/bike-rentals">Mes réservations</a></p>
+            </main>
+        </t>
+    </template>
+
+    <template id="rental_list" name="Mes réservations vélo">
+        <t t-call="website.layout">
+            <main class="container py-5">
+                <h1>Mes réservations vélo</h1>
+                <p t-if="not rentals">Vous n'avez pas encore de réservation.</p>
+                <ul class="list-group">
+                    <li t-foreach="rentals" t-as="rental" class="list-group-item">
+                        <a t-att-href="'/my/bike-rentals/%s' % rental['id']" t-esc="rental['reference']"/>
+                        — <span t-esc="rental['product']"/> — <span t-esc="rental['state']"/>
+                    </li>
+                </ul>
+                <p class="mt-3"><a href="/location/velos">Louer un vélo</a></p>
+            </main>
+        </t>
+    </template>
+
+    <template id="rental_detail" name="Ma réservation vélo">
+        <t t-call="website.layout">
+            <main class="container py-5">
+                <h1>Réservation <span t-esc="rental['reference']"/></h1>
+                <p>Vélo : <strong t-esc="rental['product']"/> — numéro <span t-esc="rental['serial']"/></p>
+                <p>Magasin : <span t-esc="rental['store']"/></p>
+                <p>Du <span t-esc="rental['start']"/> au <span t-esc="rental['end']"/></p>
+                <p>État : <span t-esc="rental['state']"/></p>
+                <p>Montant de la location : <span t-esc="'%.2f' % rental['total']"/> <span t-esc="rental['currency']"/></p>
+                <p>Cette réservation ne confirme aucun paiement ou encaissement de caution.</p>
+                <p><a href="/my/bike-rentals">Retour à mes réservations</a></p>
+            </main>
+        </t>
+    </template>
+</odoo>

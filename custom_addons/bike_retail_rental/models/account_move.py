@@ -8,3 +8,7 @@ class AccountMove(models.Model):
         "bike.rental", string="Bicycle rental", readonly=True,
         ondelete="restrict", copy=False, index=True, check_company=True,
     )
+    bike_rental_damage_inspection_id = fields.Many2one(
+        "bike.rental.inspection", string="Rental damage inspection", readonly=True,
+        ondelete="restrict", copy=False, index=True,
+    )

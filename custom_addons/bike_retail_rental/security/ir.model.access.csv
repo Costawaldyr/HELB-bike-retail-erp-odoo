@@ -5,3 +5,5 @@ access_bike_rental_inspection_salesperson,bike.rental.inspection.salesperson,mod
 access_bike_rental_inspection_mechanic,bike.rental.inspection.mechanic,model_bike_rental_inspection,bike_retail_base.group_bike_mechanic,1,1,1,1
 access_bike_rental_lot_salesperson,bike.rental.lot.salesperson,stock.model_stock_lot,bike_retail_base.group_bike_salesperson,1,0,0,0
 access_bike_rental_lot_mechanic,bike.rental.lot.mechanic,stock.model_stock_lot,bike_retail_base.group_bike_mechanic,1,0,0,0
+access_bike_rental_deposit_account,bike.rental.deposit.account,model_bike_rental_deposit_payment,account.group_account_invoice,1,0,1,0
+access_bike_rental_damage_wizard,bike.rental.damage.wizard,model_bike_rental_damage_invoice_wizard,account.group_account_invoice,1,1,1,1

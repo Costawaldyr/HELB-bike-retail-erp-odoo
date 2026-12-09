@@ -1,0 +1,24 @@
+<odoo>
+    <record id="view_bike_rental_damage_invoice_wizard" model="ir.ui.view">
+        <field name="name">bike.rental.damage.invoice.wizard.form</field>
+        <field name="model">bike.rental.damage.invoice.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Préparer une facture de dégâts en brouillon">
+                <group>
+                    <field name="rental_id"/>
+                    <field name="company_id" invisible="1"/>
+                    <field name="currency_id" invisible="1"/>
+                    <field name="inspection_id" domain="[('rental_id', '=', rental_id), ('inspection_type', '=', 'return'), ('result', '=', 'failed')]"/>
+                    <field name="product_id" domain="[('type', '=', 'service'), ('sale_ok', '=', True), ('company_id', 'in', [False, company_id])]"/>
+                    <field name="description"/>
+                    <field name="amount"/>
+                </group>
+                <p>La facture reste en brouillon. Elle ne crée aucun paiement et ne déduit pas la caution.</p>
+                <footer>
+                    <button name="action_prepare_invoice" type="object" string="Préparer le brouillon" class="btn-primary"/>
+                    <button string="Annuler" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

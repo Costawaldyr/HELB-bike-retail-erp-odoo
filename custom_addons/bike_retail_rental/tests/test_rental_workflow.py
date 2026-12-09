@@ -286,6 +286,132 @@ class TestRentalWorkflow(TransactionCase):
         invoice_action = rental.with_user(self.invoice_user).action_create_draft_invoice()
         self.assertTrue(invoice_action["res_id"])
 
+    def test_deposit_payment_evidence_and_refund(self):
+        rental = self.rentals.create(self._booking_values(deposit_expected=100))
+        journal = self.env["account.journal"].search([
+            ("company_id", "=", self.env.company.id), ("type", "=", "cash"),
+        ], limit=1)
+        self.assertTrue(journal)
+        payments = self.env["account.payment"]
+        incoming = payments.create({
+            "partner_id": self.customer.id, "partner_type": "customer", "payment_type": "inbound",
+            "amount": 100, "journal_id": journal.id,
+        })
+        links = self.env["bike.rental.deposit.payment"].with_user(self.invoice_user)
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            links.create({"rental_id": rental.id, "payment_id": incoming.id})
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            links.with_user(self.seller).create({"rental_id": rental.id, "payment_id": incoming.id})
+        incoming.action_post()
+        link = links.create({"rental_id": rental.id, "payment_id": incoming.id})
+        self.assertEqual(rental.with_user(self.invoice_user).deposit_linked_incoming, 100)
+        self.assertFalse(rental.with_user(self.invoice_user).deposit_links_need_review)
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            links.create({"rental_id": rental.id, "payment_id": incoming.id})
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            link.unlink()
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            link.write({"payment_id": incoming.id})
+
+        refund = payments.create({
+            "partner_id": self.customer.id, "partner_type": "customer", "payment_type": "outbound",
+            "amount": 120, "journal_id": journal.id,
+        })
+        refund.action_post()
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            links.create({"rental_id": rental.id, "payment_id": refund.id})
+        partial = payments.create({
+            "partner_id": self.customer.id, "partner_type": "customer", "payment_type": "outbound",
+            "amount": 40, "journal_id": journal.id,
+        })
+        partial.action_post()
+        links.create({"rental_id": rental.id, "payment_id": partial.id})
+        self.assertEqual(rental.with_user(self.invoice_user).deposit_linked_outgoing, 40)
+        self.assertEqual(rental.with_user(self.invoice_user).deposit_linked_balance, 60)
+        incoming.action_cancel()
+        self.assertTrue(rental.with_user(self.invoice_user).deposit_links_need_review)
+        self.assertEqual(rental.with_user(self.invoice_user).deposit_linked_incoming, 0)
+
+    def test_deposit_link_rejects_another_customer(self):
+        rental = self.rentals.create(self._booking_values())
+        other = self.env["res.partner"].create({"name": "Other deposit customer"})
+        journal = self.env["account.journal"].search([
+            ("company_id", "=", self.env.company.id), ("type", "=", "cash"),
+        ], limit=1)
+        payment = self.env["account.payment"].create({
+            "partner_id": other.id, "partner_type": "customer", "payment_type": "inbound",
+            "amount": 100, "journal_id": journal.id,
+        })
+        payment.action_post()
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            self.env["bike.rental.deposit.payment"].with_user(self.invoice_user).create({
+                "rental_id": rental.id, "payment_id": payment.id,
+            })
+
+    def test_deposit_link_requires_review_if_payment_is_used_for_an_invoice(self):
+        rental = self.rentals.create(self._booking_values())
+        journal = self.env["account.journal"].search([
+            ("company_id", "=", self.env.company.id), ("type", "=", "cash"),
+        ], limit=1)
+        payment = self.env["account.payment"].create({
+            "partner_id": self.customer.id, "partner_type": "customer", "payment_type": "inbound",
+            "amount": 100, "journal_id": journal.id,
+        })
+        payment.action_post()
+        self.env["bike.rental.deposit.payment"].with_user(self.invoice_user).create({
+            "rental_id": rental.id, "payment_id": payment.id,
+        })
+        invoice = self.env["account.move"].create({
+            "move_type": "out_invoice", "partner_id": self.customer.id,
+            "invoice_line_ids": [(0, 0, {"name": "Other invoice", "quantity": 1,
+                                          "price_unit": 100, "tax_ids": [(5, 0, 0)]})],
+        })
+        invoice.action_post()
+        (invoice.line_ids + payment.move_id.line_ids).filtered(
+            lambda line: line.account_id.account_type == "asset_receivable" and not line.reconciled
+        ).reconcile()
+        self.env.invalidate_all()
+        self.assertTrue(rental.with_user(self.invoice_user).deposit_links_need_review)
+        self.assertEqual(rental.with_user(self.invoice_user).deposit_linked_incoming, 0)
+
+    def test_damage_invoice_is_a_separate_draft_linked_to_failed_return(self):
+        rental = self.rentals.create(self._booking_values())
+        rental.action_confirm()
+        inspections = self.env["bike.rental.inspection"].with_user(self.mechanic)
+        departure = inspections.create({
+            "rental_id": rental.id, "inspection_type": "departure", "result": "passed",
+        })
+        rental.action_start_rental()
+        rental.action_register_return()
+        failed = inspections.create({"rental_id": rental.id, "inspection_type": "return", "result": "failed"})
+        service = self.env["product.product"].create({
+            "name": "Test damage service", "type": "service", "sale_ok": True, "taxes_id": [(5, 0, 0)],
+        })
+        values = {"rental_id": rental.id, "inspection_id": failed.id, "product_id": service.id,
+                  "amount": 75, "description": "Damaged wheel"}
+        wizard_model = self.env["bike.rental.damage.invoice.wizard"]
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            wizard_model.with_user(self.seller).create(values)
+        wizard = wizard_model.with_user(self.invoice_user).create(values)
+        invoice = self.env["account.move"].browse(wizard.action_prepare_invoice()["res_id"])
+        self.assertEqual(invoice.state, "draft")
+        self.assertEqual(invoice.bike_rental_id, rental)
+        self.assertEqual(invoice.bike_rental_damage_inspection_id, failed)
+        self.assertEqual(invoice.amount_total, 75)
+        self.assertFalse(rental.with_user(self.invoice_user).deposit_payment_link_ids)
+        with self.assertRaises(UserError), self.env.cr.savepoint():
+            wizard.action_prepare_invoice()
+
+        rental.write({"service_product_id": service.id})
+        rental_invoice = self.env["account.move"].browse(
+            rental.with_user(self.invoice_user).action_create_draft_invoice()["res_id"]
+        )
+        self.assertNotEqual(invoice, rental_invoice)
+        self.assertFalse(rental_invoice.bike_rental_damage_inspection_id)
+        invalid = wizard_model.with_user(self.invoice_user).create({**values, "inspection_id": departure.id})
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            invalid.action_prepare_invoice()
+
     def test_rental_rates_choose_cheapest_combination(self):
         self.bike.write({
             "daily_rental_price": 20,

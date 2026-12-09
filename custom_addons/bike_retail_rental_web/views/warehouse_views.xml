@@ -1,0 +1,26 @@
+<odoo>
+    <record id="warehouse_form_online_rental" model="ir.ui.view">
+        <field name="name">stock.warehouse.form.online.rental</field>
+        <field name="model">stock.warehouse</field>
+        <field name="inherit_id" ref="stock.view_warehouse"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='name']" position="after">
+                <field name="bike_rental_online"/>
+            </xpath>
+        </field>
+    </record>
+    <record id="company_form_online_rental" model="ir.ui.view">
+        <field name="name">res.company.form.online.rental</field>
+        <field name="model">res.company</field>
+        <field name="inherit_id" ref="base.view_company_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="inside">
+                <group string="Online bicycle rental" groups="base.group_system">
+                    <field name="bike_rental_web_service_user_id"
+                           domain="[('share', '=', False), ('active', '=', True)]"
+                           options="{'no_create': True}"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+</odoo>
