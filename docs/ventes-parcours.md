@@ -2,15 +2,17 @@
 
 ## État des vérifications
 
-Ce document sépare les vérifications faites par lecture du code et les essais réellement exécutés. Aucun parcours d’interface ni scénario automatisé Odoo n’a été exécuté pendant ce lot : le worktree ne dispose pas de `docker` et le backend local n’est pas pilotable depuis ce terminal. Les affirmations ci-dessous décrivent donc les garde-fous présents et les étapes à exécuter, pas une recette validée en production.
+Ce document sépare les vérifications faites par lecture du code et les essais réellement exécutés. Les tests automatisés Odoo ont été exécutés dans une base neuve `commerce_parcours_test`, avec Compose isolé, et ont réussi. Aucun parcours d’interface POS/boutique ni paiement n’a été exécuté.
 
 | Parcours | Présent dans le code | Vérification interface | Vérification automatisée de ce lot |
 |---|---|---|---|
-| POS : vélo affecté à la vente | Contrôle du numéro avant ajout/validation du paiement et contrôle serveur à l’enregistrement ; la livraison bloque aussi un numéro marqué location. | Non exécutée. | Test serveur existant étendu pour doublon, numéro vente, numéro location et remboursement. Non exécuté ici. |
+| POS : vélo affecté à la vente | Contrôle du numéro avant ajout/validation du paiement et contrôle serveur à l’enregistrement ; la livraison bloque aussi un numéro marqué location. | Non exécutée. | Réussi : test serveur pour numéro vente/location, doublon, quantité et remboursement négatif. |
 | POS : paiement, remboursement, clôture | Odoo POS fournit ces opérations, mais aucun orchestrateur de parcours/terminal fictif dédié au projet. | Non exécutée ; aucun terminal de test disponible dans cet environnement. | Aucun test de session POS, paiement, remboursement ou clôture ajouté/exécuté. |
-| Web : livraison / retrait | La quantité affichée est bornée par les numéros vente disponibles à l’entrepôt concerné ; les tests du module couvrent des stocks fictifs vente/location et deux modes de livraison. | Non exécutée. | Tests existants présents, non exécutés ici ; ils testent la quantité et la commande, pas la réservation exacte du lot dans un picking réel. |
-| Remise VIP en POS | Aucune application de la remise VIP dans la caisse. La remise 1 % existe sur les lignes `sale.order` (devis et commandes web authentifiées avec le client VIP). | Non exécutée. | Les tests existants couvrent les remises en vente, changement de client, réapplication et avoirs pour le calcul du statut ; aucun test n’établit la remise POS. |
+| Web : livraison / retrait | La quantité affichée est bornée par les numéros vente disponibles à l’entrepôt concerné ; les tests du module couvrent des stocks fictifs vente/location et deux modes de livraison. | Non exécutée. | Réussi : tests transactionnels Odoo sur stock fictif et commande livraison/retrait ; la réservation exacte du lot dans un picking réel reste non vérifiée. |
+| Remise VIP en POS | Aucune application de la remise VIP dans la caisse. La remise 1 % existe sur les lignes `sale.order` (devis et commandes web authentifiées avec le client VIP). | Non exécutée. | 7 tests Odoo post-install passent ; couverture vente/VIP et statut après avoir, aucun test ne valide la remise POS. |
 | B2B | Le script de démo existant crée des entreprises, des opportunités et un devis lié au CRM. | Non exécutée. | Pas de scénario complet devis → livraison → facture exécuté. |
+
+Commande utilisée : `docker compose -p commerce-parcours-test run --rm odoo --stop-after-init -d commerce_parcours_test -i bike_retail_base,bike_retail_vip,bike_retail_website --test-enable --test-tags /bike_retail_base,/bike_retail_vip,/bike_retail_website --without-demo=all`. Résultat Odoo : 7 tests post-install, 0 échec, 0 erreur. La base et les volumes de test sont distincts des volumes `bikeshopping_db` et `bikeshopping_odoo` de l’instance existante.
 
 ## Caisse : scénario à exécuter avec des données fictives
 
