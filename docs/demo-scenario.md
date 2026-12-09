@@ -48,6 +48,34 @@ Get-Content -LiteralPath 'scripts/load_demo_rental_rates.py' -Raw -Encoding UTF8
 
 Exemple : `BS-MOCK-CITY-01-LOC-001` vaut 18 € par jour, 90 € pour sept jours et 270 € pour 30 jours. Chaque période commencée de 24 heures compte pour un jour ; pour une durée mixte, le système utilise la combinaison la moins chère couvrant la durée. Un tarif semaine ou 30 jours à zéro désactive ce forfait. À la confirmation, les tarifs sont conservés sur la réservation ; une mise à niveau fige les tarifs actuels des anciennes réservations non brouillon. Ces règles et montants sont des hypothèses de démonstration à valider avec le client. La caution et la facturation restent à réaliser.
 
+## Réseau de magasins et scénarios commerciaux fictifs
+
+Après avoir chargé le scénario et le catalogue, installer les applications natives utilisées par ces exemples :
+
+~~~powershell
+docker compose exec -T odoo /entrypoint.sh odoo -d bikeshopping_db -i crm,event,hr_recruitment,website_sale,website_sale_stock,website_sale_collect,delivery --no-http --stop-after-init
+docker compose restart odoo
+~~~
+
+Puis charger les exemples, dans cet ordre :
+
+~~~powershell
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+Get-Content -LiteralPath 'scripts/load_demo_stores.py' -Raw -Encoding UTF8 | docker compose exec -T odoo /entrypoint.sh odoo shell -d bikeshopping_db --no-http --log-level=error
+Get-Content -LiteralPath 'scripts/load_demo_business.py' -Raw -Encoding UTF8 | docker compose exec -T odoo /entrypoint.sh odoo shell -d bikeshopping_db --no-http --log-level=error
+Get-Content -LiteralPath 'scripts/load_demo_website.py' -Raw -Encoding UTF8 | docker compose exec -T odoo /entrypoint.sh odoo shell -d bikeshopping_db --no-http --log-level=error
+~~~
+
+- **Magasins :** dix entrepôts de magasin et dix caisses fictives avec leurs journaux, tous liés à la centrale comme source de réapprovisionnement. Seul le magasin Bruxelles contient initialement les articles du catalogue. Les seuils de commande, l'approvisionnement automatique et une vente avec clôture de caisse restent à tester.
+- **CRM, événements, recrutement :** trois opportunités et un devis en brouillon lié, deux événements et quatre inscriptions, deux postes et quatre candidatures. Les exemples n'ont pas d'adresses e-mail ni de relances automatiques ; leur chargement ne contacte personne.
+- **Boutique locale :** 22 accessoires et pièces sont publiés à l'adresse `/shop`, avec le stock de Bruxelles, une livraison fictive à 8 € et un retrait à 0 €. La configuration modifie l'entrepôt du site de la société de test. D'autres modes de livraison natifs peuvent aussi être présents ; il reste à les revoir avant démonstration. Les vélos ne sont pas publiés : le stock web doit encore distinguer les exemplaires à vendre de ceux à louer. Le paiement et les commandes web complètes restent à tester.
+
+Les scripts réutilisent leurs identifiants externes et ne dupliquent pas les exemples à la relance. La configuration initiale du site n'est pas réappliquée après une première exécution afin de préserver les modifications ultérieures.
+
+## Vélos de seconde main
+
+Sur le numéro de série d'un vélo, cocher **Second-hand bicycle**, choisir son état et ajouter si nécessaire des notes et documents. Ces informations sont propres à l'exemplaire, même lorsque plusieurs vélos partagent le même produit. Les attributs de taille et les filtres restent à configurer et tester.
+
 Pour consulter les numéros dans l'interface, activer **Inventaire → Configuration → Paramètres → Lots et numéros de série**. Pour parcourir la démo avec l'administrateur local, lui attribuer les groupes **Bike Retail / Salesperson** et **Bike Retail / Mechanic** dans **Paramètres → Utilisateurs et sociétés → Utilisateurs**.
 
 ## Parcours achat, montage et vente

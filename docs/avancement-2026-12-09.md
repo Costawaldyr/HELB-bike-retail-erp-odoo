@@ -9,11 +9,11 @@
 | Domaine | Exigence | État observé |
 |---|---|---|
 | Vente | Caisses des dix magasins | Partiel : module disponible, caisses et parcours à configurer et tester. |
-| Vente | Site vitrine et e-commerce | À faire : catalogue publié, livraison, retrait et promotions à valider. |
+| Vente | Site vitrine et e-commerce | Partiel : 22 accessoires et pièces publiés, livraison et retrait configurés ; commande complète, vélos et promotions à valider. |
 | Vente | Devis et flux B2B | Partiel : module Ventes et une vente fictive ; fiscalité et flux B2B dédiés à vérifier. |
 | Vente | Leasing B2B / option d'achat | À faire : contrat, échéances et traitement à définir. |
 | Stock | Stock synchronisé entre magasins et web | Partiel : centrale et un magasin fictif, numéros de série et transfert ; autres magasins et web à traiter. |
-| Stock | Réapprovisionnement automatique | À faire : règles et flux fournisseurs à configurer et tester ; un achat fictif simple existe. |
+| Stock | Réapprovisionnement automatique | Partiel : centrale liée aux dix magasins ; seuils, règles et flux automatiques à tester. |
 | Atelier | Achat de pièces et montage | Fait : réception, nomenclature et deux montages fictifs vérifiés. |
 | Atelier | SAV, révisions et réparations des vélos clients | À faire : parcours et historique client à valider. |
 | Location | Réservation au comptoir | Partiel : vélo précis et contrôles vérifiés ; concurrence et annulation à approfondir. |
@@ -21,15 +21,15 @@
 | Location | Tarifs jour, semaine et mois | Partiel : tarifs jour, semaine et 30 jours calculés et figés à la confirmation ; règles à valider avec le client et à relier à la facturation. |
 | Location | Contrôles départ/retour et intervention | Fait : scénario et règles d'atelier testés, dont retour non conforme et rebut. |
 | Location | Caution, remboursement et facturation des dégâts | À faire : règles et opérations financières à définir et tester. |
-| CRM | Pistes et opportunités | À faire : configuration et cas complet à valider. |
-| CRM | Événements et suivi | À faire : inscriptions, suivi et statistiques à valider. |
+| CRM | Pistes et opportunités | Fait : opportunités et devis lié disponibles ; changement d'étape et création d'un devis testés. |
+| CRM | Événements et suivi | Partiel : deux événements et leurs inscriptions ; rappels et suivi restent à valider. |
 | Marketing | Campagnes ciblées | À faire : configuration et démonstration fictive. |
 | Marketing | Enquêtes après vente et entretien | À faire : questionnaires et déclencheurs. |
-| RH | Recrutement et candidatures | À faire : configuration et démonstration. |
+| RH | Recrutement et candidatures | Partiel : postes et candidatures fictifs, changement d'étape testé ; accès RH à vérifier. |
 | Vélo | Numéro et affectation vente/location | Partiel : numéros, location et contrôle de livraison de vente ; caisse, web et concurrence à compléter. |
 | Client | VIP après 3 000 €, remise 1 % | À faire : module squelette, règle et assiette à définir et tester. |
 | Sécurité | Droits des cinq profils | Partiel : rôles location testés ; autres profils et données sensibles à vérifier. |
-| Vélo | Seconde main, état et documents | À faire : gestion par exemplaire et filtres à valider. |
+| Vélo | Seconde main, état et documents | Partiel : état et documents par numéro de série testés ; tailles et filtres restent à configurer. |
 | Indicateurs | Taux d'occupation de la flotte | À faire : définition et calcul à valider. |
 | Livrable | GAP analysis et schémas de flux | Partiel : premières versions présentes, relecture et validation nécessaires. |
 | Livrable | Flux intégré et comptabilisation | Partiel : achat/montage/vente/facture et location testés ; partie financière de location manquante. |
@@ -37,7 +37,7 @@
 
 ## Estimation de couverture
 
-Sur ces 26 lignes : 2 faites, 10 partielles et 14 à faire. En comptant arbitrairement 1 point par ligne faite, 0,5 par ligne partielle et 0 par ligne à faire, on obtient **7 / 26 ≈ 27 %**. C'est un indicateur grossier de couverture fonctionnelle, pas une mesure du temps restant : les lignes ont des tailles différentes, leur état dépend des preuves disponibles et certaines fonctionnalités peuvent déjà exister chez d'autres membres du groupe.
+Sur ces 26 lignes : 3 faites, 15 partielles et 8 à faire. En comptant arbitrairement 1 point par ligne faite, 0,5 par ligne partielle et 0 par ligne à faire, on obtient **10,5 / 26 ≈ 40 %**. C'est un indicateur grossier de couverture fonctionnelle, pas une mesure du temps restant : les lignes ont des tailles différentes, leur état dépend des preuves disponibles et certaines fonctionnalités peuvent déjà exister chez d'autres membres du groupe.
 
 ## Prochaines priorités
 

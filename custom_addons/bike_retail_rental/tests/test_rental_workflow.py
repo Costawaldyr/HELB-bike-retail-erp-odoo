@@ -295,6 +295,23 @@ class TestRentalWorkflow(TransactionCase):
         transfer.button_validate()
         self.assertEqual(transfer.state, "done")
 
+    def test_second_hand_condition_and_documents_are_per_serial(self):
+        other = self.bike.copy({"name": "RENTAL-TEST-SECOND", "bike_usage": "sale"})
+        document = self.env["ir.attachment"].create({
+            "name": "fiche-controle-demo.txt", "datas": "RG9jdW1lbnQgZmljdGlm",
+            "res_model": "stock.lot", "res_id": self.bike.id,
+        })
+        self.bike.write({
+            "is_second_hand_bike": True, "bike_condition": "good",
+            "bike_document_ids": [(4, document.id)],
+        })
+        other.write({"is_second_hand_bike": True, "bike_condition": "needs_repair"})
+        self.assertEqual(self.bike.product_id, other.product_id)
+        self.assertEqual(self.bike.bike_condition, "good")
+        self.assertEqual(other.bike_condition, "needs_repair")
+        self.assertIn(document, self.bike.bike_document_ids)
+        self.assertFalse(other.bike_document_ids)
+
     def test_booking_requires_valid_dates_a_rental_bike_and_pickup_stock(self):
         with self.assertRaises(ValidationError), self.env.cr.savepoint():
             self.rentals.create(self._booking_values(end_date="2030-01-10 08:00:00"))
