@@ -76,6 +76,21 @@ Les scripts réutilisent leurs identifiants externes et ne dupliquent pas les ex
 
 Sur le numéro de série d'un vélo, cocher **Second-hand bicycle**, choisir son état et ajouter si nécessaire des notes et documents. Ces informations sont propres à l'exemplaire, même lorsque plusieurs vélos partagent le même produit. Les attributs de taille et les filtres restent à configurer et tester.
 
+## Statut VIP
+
+Installer le module sur la base de test :
+
+~~~powershell
+docker compose exec -T odoo /entrypoint.sh odoo -d bikeshopping_db -i bike_retail_vip --no-http --stop-after-init
+docker compose restart odoo
+~~~
+
+La fiche contact affiche le statut VIP. Le seuil est paramétrable sur la fiche société, avec 3 000 € par défaut. L'hypothèse actuelle additionne, pour la société courante et le partenaire commercial, les factures client comptabilisées TTC et soustrait les avoirs ; elle ne tient pas compte du statut de paiement. Le seuil est strict : exactement 3 000 € ne suffit pas. Le total est visible par les utilisateurs comptables. Cette assiette est à valider avec le client. **La remise de 1 % n'est pas encore appliquée automatiquement**, ni en vente ni en caisse ou sur le web.
+
+~~~powershell
+docker compose exec -T odoo /entrypoint.sh odoo -d bikeshopping_db -u bike_retail_vip --test-tags /bike_retail_vip --http-port=8075 --http-interface=127.0.0.1 --stop-after-init
+~~~
+
 Pour consulter les numéros dans l'interface, activer **Inventaire → Configuration → Paramètres → Lots et numéros de série**. Pour parcourir la démo avec l'administrateur local, lui attribuer les groupes **Bike Retail / Salesperson** et **Bike Retail / Mechanic** dans **Paramètres → Utilisateurs et sociétés → Utilisateurs**.
 
 ## Parcours achat, montage et vente

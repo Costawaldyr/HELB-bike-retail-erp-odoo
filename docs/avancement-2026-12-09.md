@@ -27,7 +27,7 @@
 | Marketing | Enquêtes après vente et entretien | À faire : questionnaires et déclencheurs. |
 | RH | Recrutement et candidatures | Partiel : postes et candidatures fictifs, changement d'étape testé ; accès RH à vérifier. |
 | Vélo | Numéro et affectation vente/location | Partiel : numéros, location et contrôle de livraison de vente ; caisse, web et concurrence à compléter. |
-| Client | VIP après 3 000 €, remise 1 % | À faire : module squelette, règle et assiette à définir et tester. |
+| Client | VIP après 3 000 €, remise 1 % | Partiel : statut automatique sur factures comptabilisées et avoirs, seuil paramétrable et testé ; assiette à valider et remise à implémenter. |
 | Sécurité | Droits des cinq profils | Partiel : rôles location testés ; autres profils et données sensibles à vérifier. |
 | Vélo | Seconde main, état et documents | Partiel : état et documents par numéro de série testés ; tailles et filtres restent à configurer. |
 | Indicateurs | Taux d'occupation de la flotte | À faire : définition et calcul à valider. |
@@ -37,7 +37,7 @@
 
 ## Estimation de couverture
 
-Sur ces 26 lignes : 3 faites, 15 partielles et 8 à faire. En comptant arbitrairement 1 point par ligne faite, 0,5 par ligne partielle et 0 par ligne à faire, on obtient **10,5 / 26 ≈ 40 %**. C'est un indicateur grossier de couverture fonctionnelle, pas une mesure du temps restant : les lignes ont des tailles différentes, leur état dépend des preuves disponibles et certaines fonctionnalités peuvent déjà exister chez d'autres membres du groupe.
+Sur ces 26 lignes : 3 faites, 16 partielles et 7 à faire. En comptant arbitrairement 1 point par ligne faite, 0,5 par ligne partielle et 0 par ligne à faire, on obtient **11 / 26 ≈ 42 %**. C'est un indicateur grossier de couverture fonctionnelle, pas une mesure du temps restant : les lignes ont des tailles différentes, leur état dépend des preuves disponibles et certaines fonctionnalités peuvent déjà exister chez d'autres membres du groupe.
 
 ## Prochaines priorités
 

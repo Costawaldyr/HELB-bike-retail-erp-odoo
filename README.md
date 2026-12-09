@@ -62,6 +62,8 @@ After loading the original scenario, the optional [fictional catalogue](docs/dem
 
 Rental bicycles support daily, weekly and 30-day prices. The proposed calculation chooses the least expensive combination covering the requested days and freezes the rates when the booking is confirmed; the example rates and 30-day definition require client validation. See the [demonstration guide](docs/demo-scenario.md#catalogue-fictif-pour-les-démonstrations) for existing demo catalogues.
 
+The optional VIP module identifies customers exceeding a configurable threshold based on posted invoices and credit notes. Its accounting assumptions require client validation; the 1% discount is not yet implemented. Installation and tests are in the [VIP walkthrough](docs/demo-scenario.md#statut-vip).
+
 | What to check | Where to start | Verified result |
 |---|---|---|
 | Purchase, assembly, delivery and invoicing | Sales order `S00001` or customer reference `BIKESHOPPING-DEMO` | The serial `BS-DEMO-VENTE-001` is on the completed delivery and the customer invoice is posted. |
