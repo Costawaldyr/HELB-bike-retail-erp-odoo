@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+
+    <!-- List of rental bicycles with their occupancy -->
+    <record id="view_fleet_occupancy_list" model="ir.ui.view">
+        <field name="name">stock.lot.fleet.occupancy.list</field>
+        <field name="model">stock.lot</field>
+        <field name="arch" type="xml">
+            <list string="Fleet Occupancy" create="false" edit="false" delete="false">
+                <field name="name"/>
+                <field name="product_id"/>
+                <field name="rented_days_30d"/>
+                <field name="occupancy_rate_30d" widget="progressbar"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_fleet_occupancy" model="ir.actions.act_window">
+        <field name="name">Fleet Occupancy (last 30 days)</field>
+        <field name="res_model">stock.lot</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="view_fleet_occupancy_list"/>
+        <field name="domain">[('bike_usage', '=', 'rental')]</field>
+    </record>
+
+    <menuitem
+        id="menu_fleet_occupancy"
+        name="Fleet Occupancy"
+        parent="bike_retail_rental.menu_bike_rental_root"
+        action="action_fleet_occupancy"
+        sequence="30"
+        groups="bike_retail_base.group_bike_salesperson,bike_retail_base.group_bike_director"
+    />
+
+</odoo>

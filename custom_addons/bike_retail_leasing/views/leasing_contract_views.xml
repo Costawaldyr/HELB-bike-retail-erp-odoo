@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+
+    <record id="view_leasing_contract_list" model="ir.ui.view">
+        <field name="name">bike.leasing.contract.list</field>
+        <field name="model">bike.leasing.contract</field>
+        <field name="arch" type="xml">
+            <list string="Leasing Contracts">
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="lot_id"/>
+                <field name="start_date"/>
+                <field name="end_date"/>
+                <field name="monthly_fee"/>
+                <field name="invoiced_months"/>
+                <field name="duration_months"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="state" widget="badge"
+                       decoration-info="state == 'draft'"
+                       decoration-success="state in ('running', 'bought')"
+                       decoration-muted="state in ('returned', 'cancelled')"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_leasing_contract_form" model="ir.ui.view">
+        <field name="name">bike.leasing.contract.form</field>
+        <field name="model">bike.leasing.contract</field>
+        <field name="arch" type="xml">
+            <form string="Leasing Contract">
+                <header>
+                    <button name="action_start" type="object" string="Start Contract"
+                            class="btn-primary" invisible="state != 'draft'"/>
+                    <button name="action_invoice_next_month" type="object" string="Invoice Next Month"
+                            class="btn-primary"
+                            invisible="state != 'running' or invoiced_months >= duration_months"/>
+                    <button name="action_exercise_option" type="object" string="Exercise Purchase Option"
+                            class="btn-primary"
+                            invisible="state != 'running' or invoiced_months &lt; duration_months"/>
+                    <button name="action_return_bike" type="object" string="Bicycle Returned"
+                            invisible="state != 'running'"
+                            confirm="End the contract with the return of the bicycle?"/>
+                    <button name="action_cancel" type="object" string="Cancel"
+                            invisible="state not in ('draft', 'running')"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,running,bought"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_invoices" type="object" class="oe_stat_button"
+                                icon="fa-pencil-square-o" invisible="invoice_count == 0">
+                            <field name="invoice_count" widget="statinfo" string="Invoices"/>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <h1><field name="name"/></h1>
+                    </div>
+                    <group>
+                        <group string="Customer and Bicycle">
+                            <field name="partner_id" readonly="state != 'draft'"/>
+                            <field name="partner_vat"/>
+                            <field name="fiscal_position_id"/>
+                            <field name="lot_id" readonly="state != 'draft'"/>
+                            <field name="product_id"/>
+                            <field name="company_id" invisible="1"/>
+                            <field name="currency_id" invisible="1"/>
+                        </group>
+                        <group string="Conditions">
+                            <field name="start_date" readonly="state != 'draft'"/>
+                            <field name="duration_months" readonly="state != 'draft'"/>
+                            <field name="end_date"/>
+                            <field name="monthly_fee" readonly="state != 'draft'"/>
+                            <field name="residual_value" readonly="state != 'draft'"/>
+                            <field name="total_cost"/>
+                            <field name="invoiced_months"/>
+                        </group>
+                    </group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_leasing_contract" model="ir.actions.act_window">
+        <field name="name">Leasing Contracts</field>
+        <field name="res_model">bike.leasing.contract</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem
+        id="menu_leasing_contract"
+        name="Leasing Contracts"
+        parent="sale.sale_order_menu"
+        action="action_leasing_contract"
+        sequence="30"
+        groups="bike_retail_base.group_bike_salesperson,bike_retail_base.group_bike_accountant,bike_retail_base.group_bike_director"
+    />
+
+</odoo>

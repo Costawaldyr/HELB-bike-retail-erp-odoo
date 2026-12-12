@@ -1,0 +1,4 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_leasing_salesperson,leasing.salesperson,model_bike_leasing_contract,bike_retail_base.group_bike_salesperson,1,1,1,0
+access_leasing_accountant,leasing.accountant,model_bike_leasing_contract,bike_retail_base.group_bike_accountant,1,1,0,0
+access_leasing_director,leasing.director,model_bike_leasing_contract,bike_retail_base.group_bike_director,1,1,1,1
